@@ -13,25 +13,18 @@ Interactive UI plugin and MCP toolset (`folder_*`) providing both a **per-sessio
   - **Sortable Table & Collapsible Inspector**: Sort by `Name`, `Size`, or `Modified` date; inspect file/folder metadata, calculate recursive directory sizes, compute SHA-256 checksums, and read inline text previews without opening an AuxPane editor tab on click.
 - **Session AuxPane File Explorer (`/`, `SIDECAR_UI_ENTRYPOINT_AUX_PANE`)**:
   - Automatically populates the top clickable root-folder rows with:
-    1. **Session Workspaces** (`CortexTrajectoryMetadata.workspace_uris` /
-       `workspaces`)
+    1. **Session Workspaces** (queried on demand via `agentapi get-conversation-metadata` or MCP `_meta['antigravity.google/workspace_paths']`)
     2. **Project Folders** (`~/.gemini/config/projects/<project_id>.json`
        `projectResources`)
     3. **Session MCP Registered Folders** (`folder_register` /
-       `folder_unregister` steps in the conversation trajectory)
+       `folder_unregister` persisted in `${PLUGIN_DATA}/sessions/<conversationId>.json`)
     4. **Conversation Brain & Artifacts** (`brain/<conversation-id>`)
-- **Per-Chat Session Trajectory Metadata (`folder_*` MCP Tools)**:
+- **Per-Chat Session Folder Metadata (`folder_*` MCP Tools)**:
   - `folder_register`: Register an additional on-premise directory for the
     current conversation (`path`, `label`).
   - `folder_unregister`: Remove a directory from the session's File Explorer
     root list without modifying files on disk.
-  - `folder_list`: List all root folders tracked in the current session
-    trajectory (including any inherited from a forked parent conversation).
-- **Client-Side Session Fork Inheritance**:
-  - Registered session folders are stored as `CORTEX_STEP_TYPE_MCP_TOOL` /
-    `CORTEX_STEP_TYPE_GENERIC` steps in `CortexTrajectory` with zero filesystem
-    marker files, so forked sessions inherit the exact folder state up to the
-    fork point while keeping subsequent changes isolated.
+  - `folder_list`: List all root folders tracked in the current session.
 - **Expandable Tree View, Search & Scoped File Mutations**:
   - Expand/collapse directories inline, filter/search recursively across the
     selected root folder, toggle hidden dotfiles (`.*`), copy paths, upload

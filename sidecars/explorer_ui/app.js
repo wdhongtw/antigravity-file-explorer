@@ -16,8 +16,6 @@
     conversationId: '',
     projectId: '',
     projectName: '',
-    isForkedSession: false,
-    parentConversationId: '',
     roots: [],
     selectedRootPath: '',
     selectedItemPath: '',
@@ -349,9 +347,6 @@
         const rightBadges = [];
         if (isSelected) {
           rightBadges.push('<span class="source-pill src-active">Active</span>');
-        }
-        if (r.inheritedFromFork) {
-          rightBadges.push('<span class="source-pill src-inherited" title="Inherited from parent conversation fork">Inherited</span>');
         }
         if (!r.existsOnDisk) {
           rightBadges.push('<span class="source-pill src-missing">Missing</span>');
@@ -783,8 +778,6 @@
       state.roots = data.folders || [];
       state.projectId = data.projectId || '';
       state.projectName = data.projectName || '';
-      state.isForkedSession = Boolean(data.isForkedSession);
-      state.parentConversationId = data.parentConversationId || '';
 
       if (state.roots.length === 0) {
         state.selectedRootPath = '';

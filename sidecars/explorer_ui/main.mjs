@@ -184,7 +184,7 @@ for (const [route, [file, contentType]] of Object.entries(STATIC_ASSETS)) {
 app.api(
   '/api/roots',
   async (data) => {
-    const conversationId = data.conversationId || app.config.conversationId || '';
+    const conversationId = String(data.conversationId || '').trim();
     const state = await getSessionFolderState(conversationId);
     return {
       ...state,

@@ -4,9 +4,7 @@
  * Exposes `folder_*` tools so the agent can register, unregister,
  * or list additional on-premise folders for the active chat session's File Explorer.
  *
- * All session folder state is persisted natively inside the per-conversation
- * Trajectory (`CortexStepMcpTool` steps) rather than on the filesystem, so it
- * is automatically inherited when a chat session is forked in the client.
+ * Session folder state is persisted in `${PLUGIN_DATA}/sessions/<conversationId>.json`.
  */
 
 import {
@@ -16,14 +14,14 @@ import {
 
 const SERVER_INFO = {
   name: 'folder',
-  version: '0.1.2',
+  version: '0.2.0',
 };
 
 const TOOLS = [
   {
     name: 'folder_register',
     description:
-      'Register an additional on-premise directory in the current chat session File Explorer. Tracked purely in per-session trajectory metadata and inherited across client-side session forks.',
+      'Register an additional on-premise directory in the current chat session File Explorer.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -64,7 +62,7 @@ const TOOLS = [
   {
     name: 'folder_list',
     description:
-      'List all root directories available in the active chat session File Explorer, including MCP-registered folders, session workspace folders, project folders, brain/artifact directory, and any folders inherited from a forked parent session.',
+      'List all root directories available in the active chat session File Explorer, including MCP-registered folders, session workspace folders, project folders, and the brain/artifact directory.',
     inputSchema: {
       type: 'object',
       properties: {},
@@ -106,11 +104,21 @@ export async function handleToolCall(params, options = {}) {
   const rawToolName = params?.name || '';
   const args = params?.arguments || {};
   const meta = params?._meta || {};
-  const conversationId =
-    meta['antigravity.google/conversation_id'] ||
-    args.conversation_id ||
-    process.env.ANTIGRAVITY_CONVERSATION_ID ||
+  const conversationId = String(
+    meta['antigravity.google/conversation_id'] || ''
+  ).trim();
+  const workspacePaths = Array.isArray(meta['antigravity.google/workspace_paths'])
+    ? meta['antigravity.google/workspace_paths']
+    : options.workspacePaths;
+  const artifactsDir =
+    String(meta['antigravity.google/artifacts_dir'] || '').trim() ||
+    options.artifactsDir ||
     '';
+  const mergedOptions = {
+    ...options,
+    workspacePaths,
+    artifactsDir: artifactsDir || undefined,
+  };
 
   const match = /(?:^|_)(folder_(?:register|unregister|list))$/.exec(
     rawToolName
@@ -134,7 +142,7 @@ export async function handleToolCall(params, options = {}) {
     const state = await getSessionFolderState(
       conversationId,
       pendingAction,
-      options
+      mergedOptions
     );
 
     const actionVerb =
@@ -156,14 +164,16 @@ export async function handleToolCall(params, options = {}) {
   }
 
   if (toolName === 'folder_list') {
-    const state = await getSessionFolderState(conversationId, null, options);
+    const state = await getSessionFolderState(
+      conversationId,
+      null,
+      mergedOptions
+    );
     const payload = {
       ok: true,
       conversationId,
       projectId: state.projectId,
       projectName: state.projectName,
-      isForkedSession: state.isForkedSession,
-      parentConversationId: state.parentConversationId,
       trackedCount: state.folders.length,
       folders: state.folders,
     };

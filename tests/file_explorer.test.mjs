@@ -48,7 +48,7 @@ test('normalizeFolderPath normalizes file://, tilde, and trailing slashes', () =
   assert.equal(normalizeFolderPath('/'), '/');
 });
 
-test('getSessionFolderState aggregates workspace, project, MCP, and brain folders with fork inheritance', async () => {
+test('getSessionFolderState aggregates workspace, project, MCP, and brain folders in PLUGIN_DATA', async () => {
   const tempRoot = mkdtempSync(join(tmpdir(), 'fe-test-'));
   try {
     const wsDir = join(tempRoot, 'ws-repo');
@@ -57,10 +57,19 @@ test('getSessionFolderState aggregates workspace, project, MCP, and brain folder
     const mcpDir2 = join(tempRoot, 'mcp-two');
     const projectsDir = join(tempRoot, 'projects');
     const appDataDir = join(tempRoot, 'appdata');
+    const pluginDataDir = join(appDataDir, 'plugin_data', 'file-explorer');
     const convId = 'conv-12345678';
     const brainDir = join(appDataDir, 'brain', convId);
 
-    for (const d of [wsDir, projDir, mcpDir1, mcpDir2, projectsDir, brainDir]) {
+    for (const d of [
+      wsDir,
+      projDir,
+      mcpDir1,
+      mcpDir2,
+      projectsDir,
+      brainDir,
+      pluginDataDir,
+    ]) {
       mkdirSync(d, { recursive: true });
     }
 
@@ -79,58 +88,42 @@ test('getSessionFolderState aggregates workspace, project, MCP, and brain folder
       'utf-8'
     );
 
-    const trajectoryData = {
-      ok: true,
-      metadata: {
-        projectId: 'proj-abc',
-        workspaceUris: [`file://${wsDir}`],
-      },
-      parentReferences: [
-        {
-          conversationId: 'parent-conv-999',
-          stepIndex: 0,
-        },
-      ],
-      steps: [
-        {
-          type: 'CORTEX_STEP_TYPE_GENERIC',
-          status: 'CORTEX_STEP_STATUS_DONE',
-          metadata: {
-            toolCall: {
-              id: 'call-1',
-              name: 'mcp_file-explorer_folder_folder_register',
-              argumentsJson: JSON.stringify({
-                path: mcpDir1,
-                label: 'Inherited Folder',
-              }),
-            },
-          },
-        },
-        {
-          type: 'CORTEX_STEP_TYPE_MCP_TOOL',
-          status: 'CORTEX_STEP_STATUS_DONE',
-          mcpTool: {
-            toolCall: {
-              id: 'call-2',
-              name: 'folder_register',
-              argumentsJson: JSON.stringify({
-                path: mcpDir2,
-                label: 'Post-Fork Folder',
-              }),
-            },
-          },
-        },
-      ],
+    const metadata = {
+      projectId: 'proj-abc',
+      workspaceUris: [`file://${wsDir}`],
     };
 
+    const meta = {
+      'antigravity.google/conversation_id': convId,
+      'antigravity.google/workspace_paths': [wsDir],
+      'antigravity.google/artifacts_dir': brainDir,
+    };
+
+    await handleToolCall(
+      {
+        name: 'folder_register',
+        arguments: { path: mcpDir1, label: 'First Folder' },
+        _meta: meta,
+      },
+      { pluginDataDir, metadata, projectsDirs: [projectsDir] }
+    );
+
+    await handleToolCall(
+      {
+        name: 'folder_register',
+        arguments: { path: mcpDir2, label: 'Second Folder' },
+        _meta: meta,
+      },
+      { pluginDataDir, metadata, projectsDirs: [projectsDir] }
+    );
+
     const state = await getSessionFolderState(convId, null, {
-      trajectoryData,
+      pluginDataDir,
+      metadata,
       projectsDirs: [projectsDir],
       appDataDirs: [appDataDir],
     });
 
-    assert.equal(state.isForkedSession, true);
-    assert.equal(state.parentConversationId, 'parent-conv-999');
     assert.equal(state.folders.length, 5);
 
     const wsEntry = state.folders.find((f) => f.path === wsDir);
@@ -139,12 +132,11 @@ test('getSessionFolderState aggregates workspace, project, MCP, and brain folder
 
     const mcp1Entry = state.folders.find((f) => f.path === mcpDir1);
     assert.ok(mcp1Entry);
-    assert.equal(mcp1Entry.inheritedFromFork, true);
-    assert.equal(mcp1Entry.label, 'Inherited Folder');
+    assert.equal(mcp1Entry.label, 'First Folder');
 
     const mcp2Entry = state.folders.find((f) => f.path === mcpDir2);
     assert.ok(mcp2Entry);
-    assert.equal(mcp2Entry.inheritedFromFork, false);
+    assert.equal(mcp2Entry.label, 'Second Folder');
 
     const brainEntry = state.folders.find((f) => f.path === brainDir);
     assert.ok(brainEntry);
@@ -155,196 +147,60 @@ test('getSessionFolderState aggregates workspace, project, MCP, and brain folder
 });
 
 test('folder_unregister removes folder from session state', async () => {
-  const trajectoryData = {
-    ok: true,
-    metadata: {},
-    parentReferences: [],
-    steps: [
+  const pluginDataDir = mkdtempSync(join(tmpdir(), 'fe-unreg-'));
+  try {
+    const convId = 'conv-test';
+    const meta = { 'antigravity.google/conversation_id': convId };
+
+    await handleToolCall(
       {
-        type: 'CORTEX_STEP_TYPE_GENERIC',
-        status: 'CORTEX_STEP_STATUS_DONE',
-        metadata: {
-          toolCall: {
-            id: 'c1',
-            name: 'folder_register',
-            argumentsJson: JSON.stringify({ path: '/tmp/dir-a', label: 'A' }),
-          },
-        },
+        name: 'folder_register',
+        arguments: { path: '/tmp/dir-a', label: 'A' },
+        _meta: meta,
       },
+      { pluginDataDir, includeBrainDir: false, skipAgentApi: true }
+    );
+    await handleToolCall(
       {
-        type: 'CORTEX_STEP_TYPE_GENERIC',
-        status: 'CORTEX_STEP_STATUS_DONE',
-        metadata: {
-          toolCall: {
-            id: 'c2',
-            name: 'folder_register',
-            argumentsJson: JSON.stringify({ path: '/tmp/dir-b', label: 'B' }),
-          },
-        },
+        name: 'folder_register',
+        arguments: { path: '/tmp/dir-b', label: 'B' },
+        _meta: meta,
       },
+      { pluginDataDir, includeBrainDir: false, skipAgentApi: true }
+    );
+    await handleToolCall(
       {
-        type: 'CORTEX_STEP_TYPE_GENERIC',
-        status: 'CORTEX_STEP_STATUS_DONE',
-        metadata: {
-          toolCall: {
-            id: 'c3',
-            name: 'folder_unregister',
-            argumentsJson: JSON.stringify({ path: '/tmp/dir-b' }),
-          },
-        },
+        name: 'folder_unregister',
+        arguments: { path: '/tmp/dir-b' },
+        _meta: meta,
       },
-    ],
-  };
+      { pluginDataDir, includeBrainDir: false, skipAgentApi: true }
+    );
 
-  const state = await getSessionFolderState('conv-test', null, {
-    trajectoryData,
-    includeBrainDir: false,
-  });
+    const state = await getSessionFolderState(convId, null, {
+      pluginDataDir,
+      includeBrainDir: false,
+      skipAgentApi: true,
+    });
 
-  assert.equal(state.folders.length, 1);
-  assert.equal(state.folders[0].path, '/tmp/dir-a');
-});
-
-test('in-flight RUNNING trajectory steps are tracked across parallel calls in the same turn without premature or double application', async () => {
-  const convId = 'conv-inflight-turn';
-  // Simulate 3 parallel tool calls in the same turn, all appended to the trajectory as RUNNING before execution:
-  // Step 0: folder_register /tmp/dir-1
-  // Step 1: folder_register /tmp/dir-2
-  // Step 2: folder_unregister /tmp/dir-1
-  const trajectoryData = {
-    ok: true,
-    metadata: {},
-    parentReferences: [],
-    steps: [
-      {
-        type: 'CORTEX_STEP_TYPE_GENERIC',
-        status: 'CORTEX_STEP_STATUS_RUNNING',
-        metadata: {
-          toolCall: {
-            id: 'inflight-1',
-            name: 'mcp_file-explorer_folder_folder_register',
-            argumentsJson: JSON.stringify({
-              path: '/tmp/dir-1',
-              label: 'Dir 1',
-            }),
-          },
-        },
-      },
-      {
-        type: 'CORTEX_STEP_TYPE_GENERIC',
-        status: 'CORTEX_STEP_STATUS_RUNNING',
-        metadata: {
-          toolCall: {
-            id: 'inflight-2',
-            name: 'mcp_file-explorer_folder_folder_register',
-            argumentsJson: JSON.stringify({
-              path: '/tmp/dir-2',
-              label: 'Dir 2',
-            }),
-          },
-        },
-      },
-      {
-        type: 'CORTEX_STEP_TYPE_GENERIC',
-        status: 'CORTEX_STEP_STATUS_RUNNING',
-        metadata: {
-          toolCall: {
-            id: 'inflight-3',
-            name: 'mcp_file-explorer_folder_folder_unregister',
-            argumentsJson: JSON.stringify({
-              path: '/tmp/dir-1',
-            }),
-          },
-        },
-      },
-    ],
-  };
-
-  // By default extractFolderStepAction ignores RUNNING steps
-  assert.equal(extractFolderStepAction(trajectoryData.steps[0]), null);
-  assert.ok(
-    extractFolderStepAction(trajectoryData.steps[0], { allowInFlight: true })
-  );
-
-  // 1. Execute Call 1 (folder_register /tmp/dir-1):
-  // Only /tmp/dir-1 should be registered at stepIndex 0 (not double-applied at step 3, and step 1 & 2 must not be applied yet!)
-  const res1 = await handleToolCall(
-    {
-      name: 'folder_register',
-      arguments: { path: '/tmp/dir-1', label: 'Dir 1' },
-      _meta: { 'antigravity.google/conversation_id': convId },
-    },
-    { trajectoryData, includeBrainDir: false }
-  );
-  const payload1 = JSON.parse(res1.content[0].text);
-  assert.equal(payload1.trackedCount, 1);
-  assert.equal(payload1.folders[0].path, '/tmp/dir-1');
-  assert.equal(payload1.folders[0].registeredStep, 0);
-  assert.equal(payload1.folders[0].updatedStep, 0);
-
-  // 2. Execute Call 2 (folder_register /tmp/dir-2) while all 3 steps are still RUNNING:
-  // Call 1 is retained via committedInFlightByConv at step 0, and Call 2 is applied at step 1
-  const res2 = await handleToolCall(
-    {
-      name: 'folder_register',
-      arguments: { path: '/tmp/dir-2', label: 'Dir 2' },
-      _meta: { 'antigravity.google/conversation_id': convId },
-    },
-    { trajectoryData, includeBrainDir: false }
-  );
-  const payload2 = JSON.parse(res2.content[0].text);
-  assert.equal(payload2.trackedCount, 2);
-  const d1In2 = payload2.folders.find((f) => f.path === '/tmp/dir-1');
-  const d2In2 = payload2.folders.find((f) => f.path === '/tmp/dir-2');
-  assert.equal(d1In2.registeredStep, 0);
-  assert.equal(d1In2.updatedStep, 0);
-  assert.equal(d2In2.registeredStep, 1);
-  assert.equal(d2In2.updatedStep, 1);
-
-  // 3. Execute Call 3 (folder_unregister /tmp/dir-1) while all 3 steps are still RUNNING:
-  // /tmp/dir-1 is now unregistered, leaving only /tmp/dir-2
-  const res3 = await handleToolCall(
-    {
-      name: 'folder_unregister',
-      arguments: { path: '/tmp/dir-1' },
-      _meta: { 'antigravity.google/conversation_id': convId },
-    },
-    { trajectoryData, includeBrainDir: false }
-  );
-  const payload3 = JSON.parse(res3.content[0].text);
-  assert.equal(payload3.trackedCount, 1);
-  assert.equal(payload3.folders[0].path, '/tmp/dir-2');
-
-  // 4. Transition all 3 steps to DONE and call folder_list
-  for (const s of trajectoryData.steps) {
-    s.status = 'CORTEX_STEP_STATUS_DONE';
+    assert.equal(state.folders.length, 1);
+    assert.equal(state.folders[0].path, '/tmp/dir-a');
+  } finally {
+    rmSync(pluginDataDir, { recursive: true, force: true });
   }
-  const resList = await handleToolCall(
-    {
-      name: 'folder_list',
-      arguments: {},
-      _meta: { 'antigravity.google/conversation_id': convId },
-    },
-    { trajectoryData, includeBrainDir: false }
-  );
-  const payloadList = JSON.parse(resList.content[0].text);
-  assert.equal(payloadList.trackedCount, 1);
-  assert.equal(payloadList.folders[0].path, '/tmp/dir-2');
-  assert.equal(payloadList.folders[0].registeredStep, 1);
-  assert.equal(payloadList.folders[0].updatedStep, 1);
 });
 
-test('extractFolderStepAction supports CLI fallback in run_command steps', () => {
+test('extractFolderStepAction parses historical DONE MCP tool steps', () => {
   const step = {
-    type: 'CORTEX_STEP_TYPE_RUN_COMMAND',
+    type: 'CORTEX_STEP_TYPE_MCP_TOOL',
     status: 'CORTEX_STEP_STATUS_DONE',
-    metadata: {
+    mcpTool: {
       toolCall: {
         id: 'cmd-1',
-        name: 'run_command',
+        name: 'mcp_file-explorer_folder_folder_register',
         argumentsJson: JSON.stringify({
-          CommandLine:
-            'node /path/mcp/folder_mcp.mjs --cli folder_register \'{"path":"/tmp/cli-dir","label":"CLI"}\'',
+          path: '/tmp/cli-dir',
+          label: 'CLI',
         }),
       },
     },
