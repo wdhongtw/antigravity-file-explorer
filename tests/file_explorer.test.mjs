@@ -431,6 +431,11 @@ test('SidebarStore defaults to home directory and persists bookmarks, recents, a
       initial.bookmarks.some((b) => b.path === join(initial.homeDir, 'Projects')),
       false
     );
+    assert.ok(
+      initial.bookmarks.some(
+        (b) => b.path === normalizeFolderPath(tmpdir()) && b.label === 'Temp'
+      )
+    );
 
     const afterAdd = store.addBookmark(customBookmarkDir, 'Custom Dir');
     assert.ok(
