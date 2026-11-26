@@ -10,7 +10,7 @@
  *    permissions (`chmod`), and an item inspector.
  */
 
-import { readFileSync, watchFile } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
@@ -42,17 +42,32 @@ const STATIC_ASSETS = {
   '/sidebar.js': ['sidebar.js', 'application/javascript; charset=utf-8'],
 };
 
+const CACHED_HTML = {
+  'index.html': readFileSync(join(__dirname, 'index.html'), 'utf-8'),
+  'sidebar.html': readFileSync(join(__dirname, 'sidebar.html'), 'utf-8'),
+};
+
+const CACHED_STATIC_ASSETS = new Map(
+  Object.entries(STATIC_ASSETS).map(([route, [file, contentType]]) => [
+    route,
+    { body: readFileSync(join(__dirname, file), 'utf-8'), contentType },
+  ])
+);
+
 const app = new RawSidecarServer();
 const sidebarStore = new SidebarStore();
 
 function renderPageWithToken(htmlFile) {
-  const rawHtml = readFileSync(join(__dirname, htmlFile), 'utf-8');
+  const rawHtml = CACHED_HTML[htmlFile] || '';
   const uiToken = (process.env.ANTIGRAVITY_SIDECAR_UI_TOKEN || '').trim();
   const tokenScript = `<script>window.__SIDECAR_TOKEN__=${JSON.stringify(uiToken)};</script>`;
-  if (rawHtml.includes('</head>')) {
-    return rawHtml.replace('</head>', `  ${tokenScript}\n</head>`);
-  }
-  return `${tokenScript}\n${rawHtml}`;
+  const html = rawHtml.includes('</head>')
+    ? rawHtml.replace('</head>', `  ${tokenScript}\n</head>`)
+    : `${tokenScript}\n${rawHtml}`;
+  return new HttpResponse(html, {
+    contentType: 'text/html; charset=utf-8',
+    headers: { 'Cache-Control': 'no-store' },
+  });
 }
 
 function escapeHtml(str) {
@@ -172,10 +187,14 @@ app.page('/api/download-page', async (url) => {
 </html>`;
 });
 
-for (const [route, [file, contentType]] of Object.entries(STATIC_ASSETS)) {
+for (const [route, { body, contentType }] of CACHED_STATIC_ASSETS.entries()) {
   app.api(
     route,
-    () => new HttpResponse(readFileSync(join(__dirname, file), 'utf-8'), { contentType }),
+    () =>
+      new HttpResponse(body, {
+        contentType,
+        headers: { 'Cache-Control': 'no-store' },
+      }),
     'GET'
   );
 }
@@ -472,19 +491,5 @@ async function handleDownloadRequest(data) {
 
 app.api('/api/download', handleDownloadRequest, 'GET');
 app.api('/api/download', handleDownloadRequest, 'POST');
-
-for (const watched of [
-  join(__dirname, 'main.mjs'),
-  join(__dirname, '../../lib/sidecar_http.mjs'),
-  join(__dirname, '../../lib/session_folders.mjs'),
-  join(__dirname, '../../lib/sidebar_store.mjs'),
-  join(__dirname, '../../lib/file_service.mjs'),
-]) {
-  watchFile(watched, { interval: 2000 }, (curr, prev) => {
-    if (curr.mtimeMs !== prev.mtimeMs) {
-      process.exit(0);
-    }
-  }).unref();
-}
 
 app.run();
