@@ -589,6 +589,40 @@ body {
   background: var(--primary, #3b82f6);
 }
 
+.sb-nav-item[draggable="true"] {
+  cursor: grab;
+}
+
+.sb-nav-item[draggable="true"]:active {
+  cursor: grabbing;
+}
+
+.sb-nav-item.dragging {
+  opacity: 0.42;
+}
+
+.sb-nav-item.drop-before {
+  box-shadow: inset 0 2px 0 0 var(--primary, #3b82f6);
+}
+
+.sb-nav-item.drop-after {
+  box-shadow: inset 0 -2px 0 0 var(--primary, #3b82f6);
+}
+
+.sb-drag-handle {
+  color: var(--muted-foreground, #a1a1aa);
+  opacity: 0.45;
+  flex-shrink: 0;
+  font-size: 11px;
+  line-height: 1;
+  user-select: none;
+  margin-right: 2px;
+}
+
+.sb-nav-item:hover .sb-drag-handle {
+  opacity: 0.9;
+}
+
 .sb-nav-top {
   display: flex;
   align-items: center;
@@ -599,6 +633,10 @@ body {
 }
 
 .sb-nav-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  min-width: 0;
   font-size: 12px;
   font-weight: 600;
   overflow: hidden;

@@ -263,6 +263,18 @@ app.api(
 );
 
 app.api(
+  '/api/sidebar/bookmarks/reorder',
+  async (data) => {
+    const nextState = sidebarStore.reorderBookmarks(data.paths || []);
+    return {
+      ok: true,
+      ...nextState,
+    };
+  },
+  'POST'
+);
+
+app.api(
   '/api/sidebar/settings',
   async (data) => {
     const nextState = sidebarStore.updateSettings(data || {});

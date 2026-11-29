@@ -444,6 +444,12 @@ test('SidebarStore defaults to home directory and persists bookmarks, recents, a
       )
     );
 
+    // Reorder bookmarks: move customBookmarkDir to front and keep omitted entries intact
+    const afterReorder = store.reorderBookmarks([customBookmarkDir]);
+    assert.equal(afterReorder.bookmarks[0].path, customBookmarkDir);
+    assert.equal(afterReorder.bookmarks.length, afterAdd.bookmarks.length);
+    assert.ok(afterReorder.bookmarks.some((b) => b.path === initial.homeDir));
+
     const afterNav = store.setCurrentDir(customBookmarkDir);
     assert.equal(afterNav.currentDir, customBookmarkDir);
     assert.equal(afterNav.recentDirs[0].path, customBookmarkDir);
@@ -462,7 +468,7 @@ test('SidebarStore defaults to home directory and persists bookmarks, recents, a
     const reloaded = store2.getState();
     assert.equal(reloaded.currentDir, customBookmarkDir);
     assert.equal(reloaded.settings.showHidden, true);
-    assert.ok(reloaded.bookmarks.some((b) => b.path === customBookmarkDir));
+    assert.equal(reloaded.bookmarks[0].path, customBookmarkDir);
 
     const afterRemove = store2.removeBookmark(customBookmarkDir);
     assert.equal(

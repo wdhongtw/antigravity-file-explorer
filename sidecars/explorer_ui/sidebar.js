@@ -402,9 +402,9 @@
             .map((b) => {
               const active = b.path === state.currentDir;
               return `
-                <div class="sb-nav-item${active ? ' active' : ''}" data-nav-path="${esc(b.path)}" title="${esc(b.path)}">
+                <div class="sb-nav-item${active ? ' active' : ''}" draggable="true" data-bookmark-path="${esc(b.path)}" data-nav-path="${esc(b.path)}" title="${esc(b.path)} (drag to reorder)">
                   <div class="sb-nav-top">
-                    <span class="sb-nav-name">&#9733; ${esc(b.label || b.name)}</span>
+                    <span class="sb-nav-name"><span class="sb-drag-handle" aria-hidden="true">&#8942;&#8942;</span>&#9733; ${esc(b.label || b.name)}</span>
                     <div class="sb-nav-actions">
                       <button type="button" class="sb-row-btn" data-action="edit-bookmark" data-path="${esc(b.path)}" data-label="${esc(b.label || b.name)}" title="Rename bookmark label">Label</button>
                       <button type="button" class="sb-row-btn" data-action="copy-abs" data-path="${esc(b.path)}" title="Copy path">Copy</button>
@@ -1495,21 +1495,143 @@
     await triggerDownloadPaths([...state.selectedPaths]);
   });
 
+  // Drag-and-drop bookmark reordering
+  let draggingBookmarkPath = '';
+  let dropTargetEl = null;
+  let dropPosition = '';
+
+  function clearBookmarkDropIndicator() {
+    if (dropTargetEl) {
+      dropTargetEl.classList.remove('drop-before', 'drop-after');
+      dropTargetEl = null;
+    }
+    dropPosition = '';
+  }
+
+  const bookmarkListEl = $('bookmark-list');
+  bookmarkListEl?.addEventListener('dragstart', (e) => {
+    if (e.target.closest('button')) {
+      e.preventDefault();
+      return;
+    }
+    const item = e.target.closest('[data-bookmark-path]');
+    if (!item) return;
+    draggingBookmarkPath = item.dataset.bookmarkPath || '';
+    if (!draggingBookmarkPath) return;
+    item.classList.add('dragging');
+    if (e.dataTransfer) {
+      e.dataTransfer.effectAllowed = 'move';
+      e.dataTransfer.setData('text/x-fe-bookmark', draggingBookmarkPath);
+    }
+  });
+
+  bookmarkListEl?.addEventListener('dragover', (e) => {
+    if (!draggingBookmarkPath) return;
+    e.preventDefault();
+    if (e.dataTransfer) {
+      e.dataTransfer.dropEffect = 'move';
+    }
+    const item = e.target.closest('[data-bookmark-path]');
+    if (!item || item.dataset.bookmarkPath === draggingBookmarkPath) {
+      clearBookmarkDropIndicator();
+      return;
+    }
+    const rect = item.getBoundingClientRect();
+    const pos = e.clientY < rect.top + rect.height / 2 ? 'before' : 'after';
+    if (dropTargetEl !== item || dropPosition !== pos) {
+      clearBookmarkDropIndicator();
+      dropTargetEl = item;
+      dropPosition = pos;
+      item.classList.add(pos === 'before' ? 'drop-before' : 'drop-after');
+    }
+  });
+
+  bookmarkListEl?.addEventListener('dragleave', (e) => {
+    if (!draggingBookmarkPath) return;
+    if (!bookmarkListEl.contains(e.relatedTarget)) {
+      clearBookmarkDropIndicator();
+    }
+  });
+
+  bookmarkListEl?.addEventListener('drop', async (e) => {
+    if (!draggingBookmarkPath) return;
+    e.preventDefault();
+    e.stopPropagation();
+
+    const sourcePath = draggingBookmarkPath;
+    const item = e.target.closest('[data-bookmark-path]');
+    const targetPath = item ? item.dataset.bookmarkPath || '' : '';
+    const pos =
+      item && targetPath
+        ? e.clientY < item.getBoundingClientRect().top + item.getBoundingClientRect().height / 2
+          ? 'before'
+          : 'after'
+        : 'end';
+
+    clearBookmarkDropIndicator();
+    draggingBookmarkPath = '';
+
+    if (sourcePath === targetPath) return;
+    const prevBookmarks = [...state.bookmarks];
+    const fromIdx = prevBookmarks.findIndex((b) => b.path === sourcePath);
+    if (fromIdx === -1) return;
+
+    const nextBookmarks = [...prevBookmarks];
+    const [moved] = nextBookmarks.splice(fromIdx, 1);
+
+    if (pos === 'end' || !targetPath) {
+      nextBookmarks.push(moved);
+    } else {
+      const targetIdx = nextBookmarks.findIndex((b) => b.path === targetPath);
+      if (targetIdx === -1) {
+        nextBookmarks.push(moved);
+      } else {
+        const insertIdx = pos === 'before' ? targetIdx : targetIdx + 1;
+        nextBookmarks.splice(insertIdx, 0, moved);
+      }
+    }
+
+    const changed = nextBookmarks.some((b, idx) => b.path !== prevBookmarks[idx]?.path);
+    if (!changed) return;
+
+    state.bookmarks = nextBookmarks;
+    renderHeaderAndNav();
+
+    try {
+      const st = await apiPost('/api/sidebar/bookmarks/reorder', {
+        paths: nextBookmarks.map((b) => b.path),
+      });
+      applyServerSidebarState(st);
+      renderHeaderAndNav();
+    } catch (err) {
+      state.bookmarks = prevBookmarks;
+      renderHeaderAndNav();
+      showToast(`Reorder failed: ${err.message}`);
+    }
+  });
+
+  bookmarkListEl?.addEventListener('dragend', () => {
+    clearBookmarkDropIndicator();
+    draggingBookmarkPath = '';
+    bookmarkListEl.querySelectorAll('.dragging').forEach((el) => el.classList.remove('dragging'));
+  });
+
   let dragDepth = 0;
   document.addEventListener('dragenter', (e) => {
-    if (!e.dataTransfer?.types?.includes('Files')) return;
+    if (draggingBookmarkPath || !e.dataTransfer?.types?.includes('Files')) return;
     e.preventDefault();
     dragDepth++;
     $('drop-overlay')?.classList.remove('hidden');
   });
 
   document.addEventListener('dragover', (e) => {
-    if (!e.dataTransfer?.types?.includes('Files')) return;
+    if (draggingBookmarkPath || !e.dataTransfer?.types?.includes('Files')) return;
     e.preventDefault();
     e.dataTransfer.dropEffect = 'copy';
   });
 
   document.addEventListener('dragleave', () => {
+    if (draggingBookmarkPath) return;
     dragDepth = Math.max(0, dragDepth - 1);
     if (dragDepth === 0) {
       $('drop-overlay')?.classList.add('hidden');
@@ -1517,6 +1639,7 @@
   });
 
   document.addEventListener('drop', async (e) => {
+    if (draggingBookmarkPath) return;
     dragDepth = 0;
     $('drop-overlay')?.classList.add('hidden');
     if (!e.dataTransfer?.files?.length) return;
@@ -1612,7 +1735,13 @@
     }
 
     setInterval(() => {
-      if (state.live && !document.hidden && !state.prompt && !state.searchResults) {
+      if (
+        state.live &&
+        !document.hidden &&
+        !state.prompt &&
+        !state.searchResults &&
+        !draggingBookmarkPath
+      ) {
         loadCurrentDirectory({ silent: true });
       }
     }, POLL_INTERVAL_MS);
