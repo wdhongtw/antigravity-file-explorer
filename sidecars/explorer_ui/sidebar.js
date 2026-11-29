@@ -404,10 +404,9 @@
               return `
                 <div class="sb-nav-item${active ? ' active' : ''}" draggable="true" data-bookmark-path="${esc(b.path)}" data-nav-path="${esc(b.path)}" title="${esc(b.path)} (drag to reorder)">
                   <div class="sb-nav-top">
-                    <span class="sb-nav-name"><span class="sb-drag-handle" aria-hidden="true">&#8942;&#8942;</span>&#9733; ${esc(b.label || b.name)}</span>
+                    <span class="sb-nav-name"><span class="sb-drag-handle" aria-hidden="true">&#8942;&#8942;</span><span class="sb-nav-label">&#9733; ${esc(b.label || b.name)}</span></span>
                     <div class="sb-nav-actions">
                       <button type="button" class="sb-row-btn" data-action="edit-bookmark" data-path="${esc(b.path)}" data-label="${esc(b.label || b.name)}" title="Rename bookmark label">Label</button>
-                      <button type="button" class="sb-row-btn" data-action="copy-abs" data-path="${esc(b.path)}" title="Copy path">Copy</button>
                       <button type="button" class="sb-row-btn danger" data-action="remove-bookmark" data-path="${esc(b.path)}" title="Remove bookmark">&#215;</button>
                     </div>
                   </div>
@@ -430,7 +429,7 @@
               return `
                 <div class="sb-nav-item${active ? ' active' : ''}" data-nav-path="${esc(r.path)}" title="${esc(r.path)}">
                   <div class="sb-nav-top">
-                    <span class="sb-nav-name">${esc(r.name)}</span>
+                    <span class="sb-nav-name"><span class="sb-nav-label">${esc(r.name)}</span></span>
                     <div class="sb-nav-actions">
                       ${!alreadyBm ? `<button type="button" class="sb-row-btn" data-action="quick-bookmark" data-path="${esc(r.path)}" title="Add to Bookmarks">&#9734;</button>` : ''}
                       <button type="button" class="sb-row-btn" data-action="copy-abs" data-path="${esc(r.path)}" title="Copy path">Copy</button>

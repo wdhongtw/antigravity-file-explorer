@@ -569,13 +569,15 @@ body {
 }
 
 .sb-nav-item:hover {
+  --sb-item-bg: color-mix(in srgb, var(--secondary, #25252c) 88%, var(--card, #1c1c21));
   border-color: color-mix(in srgb, var(--primary, #3b82f6) 55%, transparent);
-  background: var(--secondary, rgba(128, 128, 128, 0.12));
+  background: var(--sb-item-bg);
 }
 
 .sb-nav-item.active {
+  --sb-item-bg: color-mix(in srgb, var(--primary, #3b82f6) 14%, var(--card, #1c1c21));
   border-color: var(--primary, #3b82f6);
-  background: color-mix(in srgb, var(--primary, #3b82f6) 14%, var(--card, #1c1c21));
+  background: var(--sb-item-bg);
 }
 
 .sb-nav-item.active::before {
@@ -624,31 +626,44 @@ body {
 }
 
 .sb-nav-top {
+  position: relative;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 6px;
   min-width: 0;
   height: 20px;
 }
 
 .sb-nav-name {
-  display: inline-flex;
+  display: flex;
   align-items: center;
   gap: 3px;
+  flex: 1;
   min-width: 0;
   font-size: 12px;
   font-weight: 600;
+}
+
+.sb-nav-label {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  min-width: 0;
 }
 
 .sb-nav-actions {
+  position: absolute;
+  right: 0;
+  top: 50%;
+  transform: translateY(-50%);
   display: inline-flex;
   align-items: center;
   gap: 2px;
-  flex-shrink: 0;
+  padding-left: 14px;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    var(--sb-item-bg, var(--card, #1c1c21)) 14px
+  );
   opacity: 0;
   pointer-events: none;
 }
