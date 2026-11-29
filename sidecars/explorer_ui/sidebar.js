@@ -3,7 +3,7 @@
  *
  * - Global state persisted via `/api/sidebar/*` (defaulting to user Home folder `~`).
  * - Bookmarks & Recent Locations sidebar.
- * - Full-pane sortable file table with Back/Forward/Up/Home navigation and breadcrumbs.
+ * - Full-pane sortable file table with Back/Forward/Up/Home navigation and path display.
  * - File/folder manipulation: New File, New Folder, Rename, Duplicate, Copy/Cut/Paste,
  *   Delete, Chmod (+x / octal), Zip/Tar.gz compression, and Zip/Tar extraction.
  * - Right-hand Inspector panel with metadata, folder size calculation, SHA-256 hash,
@@ -17,7 +17,6 @@
     homeDir: '',
     currentDir: '',
     parentPath: null,
-    breadcrumbs: [],
     bookmarks: [],
     recentDirs: [],
     settings: {
@@ -300,22 +299,52 @@
     </svg>`;
   }
 
+  function formatPathDisplayHtml(dirPath, homeDir) {
+    const raw = String(dirPath || '').trim() || '/';
+    let display = raw;
+    if (homeDir && raw === homeDir) {
+      display = '~';
+    } else if (homeDir && raw.startsWith(`${homeDir}/`)) {
+      display = `~/${raw.slice(homeDir.length + 1)}`;
+    }
+
+    let textHtml = '';
+    if (display === '/' || display === '~') {
+      textHtml = `<span class="sb-path-current">${esc(display)}</span>`;
+    } else {
+      const hasLeadingSlash = display.startsWith('/');
+      const parts = display.split('/').filter(Boolean);
+      const lastIdx = parts.length - 1;
+      textHtml = parts
+        .map((part, idx) => {
+          const prefix =
+            idx === 0
+              ? hasLeadingSlash
+                ? '<span class="sb-path-sep">/</span>'
+                : ''
+              : '<span class="sb-path-sep">/</span>';
+          const cls = idx === lastIdx ? 'sb-path-current' : 'sb-path-parent';
+          return `${prefix}<span class="${cls}">${esc(part)}</span>`;
+        })
+        .join('');
+    }
+
+    return `<span class="sb-path-icon">${folderSvg()}</span><span class="sb-path-text" title="${esc(raw)}">${textHtml}</span>`;
+  }
+
   function renderHeaderAndNav() {
     $('btn-back').disabled = state.historyIndex <= 0;
     $('btn-forward').disabled =
       state.historyIndex < 0 || state.historyIndex >= state.history.length - 1;
     $('btn-up').disabled = !state.parentPath || state.currentDir === '/';
 
-    // Breadcrumbs
-    const crumbs = state.breadcrumbs || [];
-    const crumbsHtml = crumbs
-      .map((c, idx) => {
-        const isLast = idx === crumbs.length - 1;
-        const sep = idx > 0 && crumbs[idx - 1].path !== '/' ? '<span class="sb-crumb-sep">/</span>' : idx === 1 && crumbs[0].path === '/' ? '' : '';
-        return `${sep}<button type="button" class="sb-crumb${isLast ? ' current' : ''}" data-nav-path="${esc(c.path)}" title="${esc(c.path)}">${esc(c.name)}</button>`;
-      })
-      .join('');
-    setHtmlIfChanged($('breadcrumb-bar'), crumbsHtml);
+    // Path display
+    const pathEl = $('path-display');
+    const pathHtml = formatPathDisplayHtml(state.currentDir, state.homeDir);
+    if (pathEl && pathEl.innerHTML !== pathHtml) {
+      pathEl.innerHTML = pathHtml;
+      pathEl.scrollLeft = pathEl.scrollWidth;
+    }
 
     // Bookmark button state for currentDir
     const bmBtn = $('btn-bookmark-cwd');
@@ -863,7 +892,6 @@
 
       state.currentDir = res.path || state.currentDir;
       state.parentPath = res.parentPath;
-      state.breadcrumbs = res.breadcrumbs || [];
       state.entries = res.entries || [];
       state.totalEntries = res.total || 0;
       state.truncated = Boolean(res.truncated);
@@ -1308,7 +1336,7 @@
   });
 
   $('btn-edit-path')?.addEventListener('click', () => {
-    $('breadcrumb-bar')?.classList.add('hidden');
+    $('path-display')?.classList.add('hidden');
     const form = $('path-form');
     const inp = $('path-input');
     if (form && inp) {
@@ -1321,14 +1349,14 @@
 
   $('btn-cancel-path')?.addEventListener('click', () => {
     $('path-form')?.classList.add('hidden');
-    $('breadcrumb-bar')?.classList.remove('hidden');
+    $('path-display')?.classList.remove('hidden');
   });
 
   $('path-form')?.addEventListener('submit', async (e) => {
     e.preventDefault();
     const target = ($('path-input')?.value || '').trim();
     $('path-form')?.classList.add('hidden');
-    $('breadcrumb-bar')?.classList.remove('hidden');
+    $('path-display')?.classList.remove('hidden');
     if (target) {
       await navigateTo(target, { pushHistory: true });
     }
