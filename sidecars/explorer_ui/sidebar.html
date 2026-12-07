@@ -15,11 +15,11 @@
         <!-- Navigation Controls & Address Bar -->
         <div class="sb-nav-bar">
           <div class="sb-nav-btns">
-            <button id="btn-back" type="button" class="sb-icon-btn" title="Back" disabled>&#8592;</button>
-            <button id="btn-forward" type="button" class="sb-icon-btn" title="Forward" disabled>&#8594;</button>
-            <button id="btn-up" type="button" class="sb-icon-btn" title="Parent folder (..)">&#8593;</button>
-            <button id="btn-home" type="button" class="sb-icon-btn" title="Go to Home folder (~)">&#8962;</button>
-            <button id="btn-refresh" type="button" class="sb-icon-btn" title="Refresh folder">&#8635;</button>
+            <button id="btn-back" type="button" class="sb-icon-btn" title="Back" aria-label="Back" disabled><span data-icon="arrow-left" data-size="14"></span></button>
+            <button id="btn-forward" type="button" class="sb-icon-btn" title="Forward" aria-label="Forward" disabled><span data-icon="arrow-right" data-size="14"></span></button>
+            <button id="btn-up" type="button" class="sb-icon-btn" title="Parent folder (..)" aria-label="Parent folder"><span data-icon="arrow-up" data-size="14"></span></button>
+            <button id="btn-home" type="button" class="sb-icon-btn" title="Go to Home folder (~)" aria-label="Go to Home folder"><span data-icon="home" data-size="14"></span></button>
+            <button id="btn-refresh" type="button" class="sb-icon-btn" title="Refresh folder" aria-label="Refresh folder"><span data-icon="refresh" data-size="14"></span></button>
           </div>
 
           <!-- Path Display / Input Switcher -->
@@ -38,9 +38,9 @@
             </form>
           </div>
 
-          <button id="btn-edit-path" type="button" class="sb-btn sm" title="Type or paste a directory path">Path</button>
-          <button id="btn-copy-cwd" type="button" class="sb-btn sm" title="Copy current directory absolute path">Copy Path</button>
-          <button id="btn-bookmark-cwd" type="button" class="sb-btn sm" title="Bookmark or unbookmark current folder">&#9734; Bookmark</button>
+          <button id="btn-edit-path" type="button" class="sb-btn sm" title="Type or paste a directory path"><span data-icon="pencil" data-size="12"></span><span>Path</span></button>
+          <button id="btn-copy-cwd" type="button" class="sb-btn sm" title="Copy current directory absolute path"><span data-icon="copy" data-size="12"></span><span>Copy Path</span></button>
+          <button id="btn-bookmark-cwd" type="button" class="sb-btn sm" title="Bookmark or unbookmark current folder"><span data-icon="star" data-size="12"></span><span>Bookmark</span></button>
         </div>
 
         <div class="sb-header-right">
@@ -70,26 +70,26 @@
             placeholder="Filter current folder (or press Enter to search subfolders)…"
             autocomplete="off"
           >
-          <button id="btn-recursive-search" type="button" class="sb-btn sm" title="Search recursively in subfolders">Search Subfolders</button>
-          <button id="btn-clear-search" type="button" class="sb-btn sm hidden">Clear</button>
+          <button id="btn-recursive-search" type="button" class="sb-btn sm" title="Search recursively in subfolders"><span data-icon="search" data-size="12"></span><span>Search Subfolders</span></button>
+          <button id="btn-clear-search" type="button" class="sb-btn sm hidden"><span data-icon="x" data-size="11"></span><span>Clear</span></button>
         </div>
 
         <div class="sb-action-group">
-          <button id="btn-new-file" type="button" class="sb-btn sm" title="Create a new empty file in current folder">+ File</button>
-          <button id="btn-new-folder" type="button" class="sb-btn sm" title="Create a new folder in current folder">+ Folder</button>
-          <button id="btn-upload-files" type="button" class="sb-btn sm" title="Upload files into current folder">&#8593; Upload</button>
-          <button id="btn-upload-folder" type="button" class="sb-btn sm" title="Upload a folder into current folder">&#8593; Folder</button>
+          <button id="btn-new-file" type="button" class="sb-btn sm" title="Create a new empty file in current folder"><span data-icon="file-plus" data-size="12"></span><span>File</span></button>
+          <button id="btn-new-folder" type="button" class="sb-btn sm" title="Create a new folder in current folder"><span data-icon="folder-plus" data-size="12"></span><span>Folder</span></button>
+          <button id="btn-upload-files" type="button" class="sb-btn sm" title="Upload files into current folder"><span data-icon="upload" data-size="12"></span><span>Upload</span></button>
+          <button id="btn-upload-folder" type="button" class="sb-btn sm" title="Upload a folder into current folder"><span data-icon="folder-up" data-size="12"></span><span>Folder</span></button>
           <input id="upload-files-input" type="file" multiple class="hidden">
           <input id="upload-folder-input" type="file" webkitdirectory directory multiple class="hidden">
           <span class="sb-divider"></span>
-          <button id="btn-copy-sel" type="button" class="sb-btn sm" disabled title="Copy selected items to clipboard">Copy</button>
-          <button id="btn-cut-sel" type="button" class="sb-btn sm" disabled title="Cut (move) selected items to clipboard">Cut</button>
-          <button id="btn-paste" type="button" class="sb-btn primary sm hidden" title="Paste clipboard items into current folder">Paste Here</button>
-          <button id="btn-clear-clip" type="button" class="sb-btn sm hidden" title="Clear clipboard">Clear Clip</button>
+          <button id="btn-copy-sel" type="button" class="sb-btn sm" disabled title="Copy selected items to clipboard"><span data-icon="copy" data-size="12"></span><span>Copy</span></button>
+          <button id="btn-cut-sel" type="button" class="sb-btn sm" disabled title="Cut (move) selected items to clipboard"><span data-icon="cut" data-size="12"></span><span>Cut</span></button>
+          <button id="btn-paste" type="button" class="sb-btn primary sm hidden" title="Paste clipboard items into current folder"><span data-icon="paste" data-size="12"></span><span>Paste Here</span></button>
+          <button id="btn-clear-clip" type="button" class="sb-btn sm hidden" title="Clear clipboard"><span data-icon="x" data-size="11"></span><span>Clear Clip</span></button>
           <span class="sb-divider"></span>
-          <button id="btn-download-sel" type="button" class="sb-btn sm" disabled title="Download selected file or bundle as .zip">&#8595; Download</button>
-          <button id="btn-zip-sel" type="button" class="sb-btn sm" disabled title="Compress selected items into .zip or .tar.gz">Zip / Archive</button>
-          <button id="btn-delete-sel" type="button" class="sb-btn danger sm" disabled title="Delete selected items">Delete</button>
+          <button id="btn-download-sel" type="button" class="sb-btn sm" disabled title="Download selected file or bundle as .zip"><span data-icon="download" data-size="12"></span><span>Download</span></button>
+          <button id="btn-zip-sel" type="button" class="sb-btn sm" disabled title="Compress selected items into .zip or .tar.gz"><span data-icon="archive" data-size="12"></span><span>Zip / Archive</span></button>
+          <button id="btn-delete-sel" type="button" class="sb-btn danger sm" disabled title="Delete selected items"><span data-icon="trash" data-size="12"></span><span>Delete</span></button>
         </div>
       </div>
     </header>
@@ -104,7 +104,7 @@
               Bookmarks
               <span id="bookmark-count" class="sb-count-pill">0</span>
             </span>
-            <button id="btn-add-bookmark" type="button" class="sb-link-btn" title="Bookmark current directory">+ Current</button>
+            <button id="btn-add-bookmark" type="button" class="sb-link-btn" title="Bookmark current directory"><span data-icon="plus" data-size="11"></span><span>Current</span></button>
           </div>
           <div id="bookmark-list" class="sb-nav-list" role="listbox" aria-label="Bookmarked folders"></div>
         </div>
@@ -172,6 +172,7 @@
 
     <div id="toast" class="sb-toast hidden" role="status" aria-live="polite"></div>
   </div>
+  <script src="/icons.js"></script>
   <script src="/sidebar.js"></script>
 </body>
 </html>

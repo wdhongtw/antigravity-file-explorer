@@ -12,6 +12,8 @@
 (() => {
   const POLL_INTERVAL_MS = 4000;
   const $ = (id) => document.getElementById(id);
+  const iconSvg = (name, size = 14, className = '') =>
+    window.FEIcons?.svg(name, { size, className }) || '';
 
   const state = {
     homeDir: '',
@@ -54,6 +56,20 @@
   const SIDECAR_TOKEN = getSidecarToken();
 
   // Host Theme Sync
+  function syncThemeScheme() {
+    const probe = document.createElement('span');
+    probe.style.cssText = 'position:absolute;visibility:hidden;color:var(--background, #141417)';
+    document.documentElement.appendChild(probe);
+    const c = getComputedStyle(probe).color;
+    probe.remove();
+    const nums = (c.match(/[\d.]+/g) || []).map(Number);
+    if (nums.length < 3) return;
+    const scale = c.startsWith('color(') ? 1 : 255;
+    const [r, g, b] = nums.slice(0, 3).map((v) => v / scale);
+    const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    document.documentElement.dataset.theme = lum < 0.5 ? 'dark' : 'light';
+  }
+
   function applyThemeVariables(vars) {
     if (!vars || typeof vars !== 'object') return;
     const root = document.documentElement;
@@ -62,14 +78,20 @@
         root.style.setProperty(k, v);
       }
     }
+    syncThemeScheme();
   }
 
+  syncThemeScheme();
   window.addEventListener('message', (event) => {
     const data = event.data;
     if (!data || typeof data !== 'object') return;
     if (data.type === 'theme-change' && data.payload?.cssVariables) {
       applyThemeVariables(data.payload.cssVariables);
     }
+  });
+  new MutationObserver(syncThemeScheme).observe(document.documentElement, {
+    attributes: true,
+    attributeFilter: ['style'],
   });
 
   async function apiGet(path, params = {}) {
@@ -279,26 +301,6 @@
     }
   }
 
-  function folderSvg() {
-    return `<svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-      <path d="M1.5 4C1.5 3.17 2.17 2.5 3 2.5h3.17c.4 0 .78.16 1.06.44l1.12 1.12c.28.28.66.44 1.06.44H13c.83 0 1.5.67 1.5 1.5v6c0 .83-.67 1.5-1.5 1.5H3c-.83 0-1.5-.67-1.5-1.5V4Z" stroke="currentColor" stroke-width="1.35" stroke-linejoin="round"/>
-    </svg>`;
-  }
-
-  function archiveSvg() {
-    return `<svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-      <rect x="2" y="2.5" width="12" height="11" rx="2" stroke="currentColor" stroke-width="1.35"/>
-      <path d="M8 2.5v11M6.5 5h3M6.5 7.5h3M6.5 10h3" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/>
-    </svg>`;
-  }
-
-  function fileSvg() {
-    return `<svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-      <path d="M3.5 2.5h5.8L12.5 5.7v7.8c0 .55-.45 1-1 1h-8c-.55 0-1-.45-1-1v-10c0-.55.45-1 1-1Z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/>
-      <path d="M9 2.5v3.5h3.5" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/>
-    </svg>`;
-  }
-
   function formatPathDisplayHtml(dirPath, homeDir) {
     const raw = String(dirPath || '').trim() || '/';
     let display = raw;
@@ -329,7 +331,7 @@
         .join('');
     }
 
-    return `<span class="sb-path-icon">${folderSvg()}</span><span class="sb-path-text" title="${esc(raw)}">${textHtml}</span>`;
+    return `<span class="sb-path-icon">${iconSvg('folder', 15)}</span><span class="sb-path-text" title="${esc(raw)}">${textHtml}</span>`;
   }
 
   function renderHeaderAndNav() {
@@ -350,7 +352,10 @@
     const bmBtn = $('btn-bookmark-cwd');
     const bookmarked = isBookmarked(state.currentDir);
     if (bmBtn) {
-      bmBtn.innerHTML = bookmarked ? '&#9733; Bookmarked' : '&#9734; Bookmark';
+      setHtmlIfChanged(
+        bmBtn,
+        `${iconSvg(bookmarked ? 'star-filled' : 'star', 12)}<span>${bookmarked ? 'Bookmarked' : 'Bookmark'}</span>`
+      );
       bmBtn.classList.toggle('bookmarked', bookmarked);
     }
 
@@ -359,33 +364,53 @@
       const el = $(`sort-ind-${col}`);
       if (!el) continue;
       if (state.settings.sortBy === col) {
-        el.textContent = state.settings.sortDir === 'asc' ? '▲' : '▼';
+        setHtmlIfChanged(
+          el,
+          iconSvg(state.settings.sortDir === 'asc' ? 'chevron-up' : 'chevron-down', 11)
+        );
       } else {
-        el.textContent = '';
+        setHtmlIfChanged(el, '');
       }
     }
 
     // Selection & Clipboard toolbar buttons
     const selCount = state.selectedPaths.size;
     $('btn-copy-sel').disabled = selCount === 0;
-    $('btn-copy-sel').textContent = selCount > 0 ? `Copy (${selCount})` : 'Copy';
+    setHtmlIfChanged(
+      $('btn-copy-sel'),
+      `${iconSvg('copy', 12)}<span>${selCount > 0 ? `Copy (${selCount})` : 'Copy'}</span>`
+    );
     $('btn-cut-sel').disabled = selCount === 0;
-    $('btn-cut-sel').textContent = selCount > 0 ? `Cut (${selCount})` : 'Cut';
+    setHtmlIfChanged(
+      $('btn-cut-sel'),
+      `${iconSvg('cut', 12)}<span>${selCount > 0 ? `Cut (${selCount})` : 'Cut'}</span>`
+    );
     if ($('btn-download-sel')) {
       $('btn-download-sel').disabled = selCount === 0;
-      $('btn-download-sel').innerHTML =
-        selCount > 0 ? `&#8595; Download (${selCount})` : '&#8595; Download';
+      setHtmlIfChanged(
+        $('btn-download-sel'),
+        `${iconSvg('download', 12)}<span>${selCount > 0 ? `Download (${selCount})` : 'Download'}</span>`
+      );
     }
     $('btn-zip-sel').disabled = selCount === 0;
-    $('btn-zip-sel').textContent = selCount > 0 ? `Zip (${selCount})` : 'Zip / Archive';
+    setHtmlIfChanged(
+      $('btn-zip-sel'),
+      `${iconSvg('archive', 12)}<span>${selCount > 0 ? `Zip (${selCount})` : 'Zip / Archive'}</span>`
+    );
     $('btn-delete-sel').disabled = selCount === 0;
-    $('btn-delete-sel').textContent = selCount > 0 ? `Delete (${selCount})` : 'Delete';
+    setHtmlIfChanged(
+      $('btn-delete-sel'),
+      `${iconSvg('trash', 12)}<span>${selCount > 0 ? `Delete (${selCount})` : 'Delete'}</span>`
+    );
 
     const pasteBtn = $('btn-paste');
     const clearClipBtn = $('btn-clear-clip');
     if (state.clipboard && state.clipboard.paths.length > 0) {
       const verb = state.clipboard.mode === 'move' ? 'Move' : 'Paste';
-      pasteBtn.textContent = `${verb} Here (${state.clipboard.paths.length})`;
+      setHtmlIfChanged(
+        pasteBtn,
+        `${iconSvg('paste', 12)}<span>${verb} Here (${state.clipboard.paths.length})</span>`
+      );
       pasteBtn.classList.remove('hidden');
       clearClipBtn.classList.remove('hidden');
     } else {
@@ -404,10 +429,10 @@
               return `
                 <div class="sb-nav-item${active ? ' active' : ''}" draggable="true" data-bookmark-path="${esc(b.path)}" data-nav-path="${esc(b.path)}" title="${esc(b.path)} (drag to reorder)">
                   <div class="sb-nav-top">
-                    <span class="sb-nav-name"><span class="sb-drag-handle" aria-hidden="true">&#8942;&#8942;</span><span class="sb-nav-label">&#9733; ${esc(b.label || b.name)}</span></span>
+                    <span class="sb-nav-name"><span class="sb-drag-handle" aria-hidden="true">${iconSvg('grip-vertical', 12)}</span><span class="sb-bm-star" aria-hidden="true">${iconSvg('star-filled', 11)}</span><span class="sb-nav-label">${esc(b.label || b.name)}</span></span>
                     <div class="sb-nav-actions">
-                      <button type="button" class="sb-row-btn" data-action="edit-bookmark" data-path="${esc(b.path)}" data-label="${esc(b.label || b.name)}" title="Rename bookmark label">Label</button>
-                      <button type="button" class="sb-row-btn danger" data-action="remove-bookmark" data-path="${esc(b.path)}" title="Remove bookmark">&#215;</button>
+                      <button type="button" class="sb-row-btn icon-only" data-action="edit-bookmark" data-path="${esc(b.path)}" data-label="${esc(b.label || b.name)}" title="Rename bookmark label" aria-label="Rename bookmark label">${iconSvg('pencil', 12)}</button>
+                      <button type="button" class="sb-row-btn icon-only danger" data-action="remove-bookmark" data-path="${esc(b.path)}" title="Remove bookmark" aria-label="Remove bookmark">${iconSvg('x', 12)}</button>
                     </div>
                   </div>
                   <div class="sb-nav-bottom">
@@ -431,8 +456,8 @@
                   <div class="sb-nav-top">
                     <span class="sb-nav-name"><span class="sb-nav-label">${esc(r.name)}</span></span>
                     <div class="sb-nav-actions">
-                      ${!alreadyBm ? `<button type="button" class="sb-row-btn" data-action="quick-bookmark" data-path="${esc(r.path)}" title="Add to Bookmarks">&#9734;</button>` : ''}
-                      <button type="button" class="sb-row-btn" data-action="copy-abs" data-path="${esc(r.path)}" title="Copy path">Copy</button>
+                      ${!alreadyBm ? `<button type="button" class="sb-row-btn icon-only" data-action="quick-bookmark" data-path="${esc(r.path)}" title="Add to Bookmarks" aria-label="Add to Bookmarks">${iconSvg('star', 12)}</button>` : ''}
+                      <button type="button" class="sb-row-btn icon-only" data-action="copy-abs" data-path="${esc(r.path)}" title="Copy path" aria-label="Copy path">${iconSvg('copy', 12)}</button>
                     </div>
                   </div>
                   <div class="sb-nav-bottom">
@@ -474,7 +499,7 @@
       bannerHtml = `
         <div class="sb-insp-card" style="margin:4px 4px 6px;flex-direction:row;align-items:center;justify-content:space-between">
           <span>Recursive search for <strong>"${esc(state.recursiveQuery)}"</strong> in <code>${esc(state.currentDir)}</code> (${visible.length}${state.searchResults.truncated ? '+' : ''} matches)</span>
-          <button type="button" class="sb-btn sm" data-action="exit-search">Exit Search</button>
+          <button type="button" class="sb-btn sm" data-action="exit-search">${iconSvg('x', 11)}<span>Exit Search</span></button>
         </div>`;
     }
 
@@ -508,10 +533,10 @@
           ? 'archive'
           : 'file';
         const icon = entry.isDirectory
-          ? folderSvg()
+          ? iconSvg('folder', 15)
           : entry.isArchive
-          ? archiveSvg()
-          : fileSvg();
+          ? iconSvg('archive', 15)
+          : iconSvg('file', 15);
 
         const tags = [];
         if (entry.isSymlink) {
@@ -534,28 +559,28 @@
         if (entry.isDirectory) {
           const bm = isBookmarked(entry.path);
           actionsHtml = `
-            <button type="button" class="sb-row-btn${bm ? ' accent' : ''}" data-action="toggle-bookmark" data-path="${esc(entry.path)}" data-name="${esc(entry.name)}" title="${bm ? 'Remove bookmark' : 'Bookmark folder'}">${bm ? '&#9733;' : '&#9734;'}</button>
-            <button type="button" class="sb-row-btn" data-action="download-item" data-path="${esc(entry.path)}" title="Download folder as .zip">Dl</button>
-            <button type="button" class="sb-row-btn" data-action="zip-item" data-path="${esc(entry.path)}" data-name="${esc(entry.name)}" title="Compress folder to .zip">Zip</button>
-            <button type="button" class="sb-row-btn" data-action="copy-abs" data-path="${esc(entry.path)}" title="Copy absolute path">Copy</button>
-            <button type="button" class="sb-row-btn" data-action="rename" data-path="${esc(entry.path)}" data-name="${esc(entry.name)}" title="Rename">Ren</button>
-            <button type="button" class="sb-row-btn danger" data-action="delete-item" data-path="${esc(entry.path)}" data-name="${esc(entry.name)}" title="Delete">Del</button>`;
+            <button type="button" class="sb-row-btn icon-only${bm ? ' accent' : ''}" data-action="toggle-bookmark" data-path="${esc(entry.path)}" data-name="${esc(entry.name)}" title="${bm ? 'Remove bookmark' : 'Bookmark folder'}" aria-label="${bm ? 'Remove bookmark' : 'Bookmark folder'}">${iconSvg(bm ? 'star-filled' : 'star', 12)}</button>
+            <button type="button" class="sb-row-btn icon-only" data-action="download-item" data-path="${esc(entry.path)}" title="Download folder as .zip" aria-label="Download folder as .zip">${iconSvg('download', 12)}</button>
+            <button type="button" class="sb-row-btn icon-only" data-action="zip-item" data-path="${esc(entry.path)}" data-name="${esc(entry.name)}" title="Compress folder to .zip" aria-label="Compress folder to .zip">${iconSvg('archive', 12)}</button>
+            <button type="button" class="sb-row-btn icon-only" data-action="copy-abs" data-path="${esc(entry.path)}" title="Copy absolute path" aria-label="Copy absolute path">${iconSvg('copy', 12)}</button>
+            <button type="button" class="sb-row-btn icon-only" data-action="rename" data-path="${esc(entry.path)}" data-name="${esc(entry.name)}" title="Rename" aria-label="Rename">${iconSvg('pencil', 12)}</button>
+            <button type="button" class="sb-row-btn icon-only danger" data-action="delete-item" data-path="${esc(entry.path)}" data-name="${esc(entry.name)}" title="Delete" aria-label="Delete">${iconSvg('trash', 12)}</button>`;
         } else if (entry.isArchive) {
           actionsHtml = `
-            <button type="button" class="sb-row-btn accent" data-action="extract-item" data-path="${esc(entry.path)}" data-name="${esc(entry.name)}" title="Extract archive (Unzip / Untar)">Unzip</button>
-            <button type="button" class="sb-row-btn" data-action="download-item" data-path="${esc(entry.path)}" title="Download archive">Dl</button>
-            <button type="button" class="sb-row-btn" data-action="copy-abs" data-path="${esc(entry.path)}" title="Copy absolute path">Copy</button>
-            <button type="button" class="sb-row-btn" data-action="duplicate" data-path="${esc(entry.path)}" data-name="${esc(entry.name)}" title="Duplicate archive">Dup</button>
-            <button type="button" class="sb-row-btn" data-action="rename" data-path="${esc(entry.path)}" data-name="${esc(entry.name)}" title="Rename">Ren</button>
-            <button type="button" class="sb-row-btn danger" data-action="delete-item" data-path="${esc(entry.path)}" data-name="${esc(entry.name)}" title="Delete">Del</button>`;
+            <button type="button" class="sb-row-btn icon-only accent" data-action="extract-item" data-path="${esc(entry.path)}" data-name="${esc(entry.name)}" title="Extract archive (Unzip / Untar)" aria-label="Extract archive">${iconSvg('archive-extract', 12)}</button>
+            <button type="button" class="sb-row-btn icon-only" data-action="download-item" data-path="${esc(entry.path)}" title="Download archive" aria-label="Download archive">${iconSvg('download', 12)}</button>
+            <button type="button" class="sb-row-btn icon-only" data-action="copy-abs" data-path="${esc(entry.path)}" title="Copy absolute path" aria-label="Copy absolute path">${iconSvg('copy', 12)}</button>
+            <button type="button" class="sb-row-btn icon-only" data-action="duplicate" data-path="${esc(entry.path)}" data-name="${esc(entry.name)}" title="Duplicate archive" aria-label="Duplicate archive">${iconSvg('duplicate', 12)}</button>
+            <button type="button" class="sb-row-btn icon-only" data-action="rename" data-path="${esc(entry.path)}" data-name="${esc(entry.name)}" title="Rename" aria-label="Rename">${iconSvg('pencil', 12)}</button>
+            <button type="button" class="sb-row-btn icon-only danger" data-action="delete-item" data-path="${esc(entry.path)}" data-name="${esc(entry.name)}" title="Delete" aria-label="Delete">${iconSvg('trash', 12)}</button>`;
         } else {
           actionsHtml = `
-            <button type="button" class="sb-row-btn" data-action="download-item" data-path="${esc(entry.path)}" title="Download file">Dl</button>
-            <button type="button" class="sb-row-btn" data-action="zip-item" data-path="${esc(entry.path)}" data-name="${esc(entry.name)}" title="Compress file to .zip">Zip</button>
-            <button type="button" class="sb-row-btn" data-action="copy-abs" data-path="${esc(entry.path)}" title="Copy absolute path">Copy</button>
-            <button type="button" class="sb-row-btn" data-action="duplicate" data-path="${esc(entry.path)}" data-name="${esc(entry.name)}" title="Duplicate file">Dup</button>
-            <button type="button" class="sb-row-btn" data-action="rename" data-path="${esc(entry.path)}" data-name="${esc(entry.name)}" title="Rename">Ren</button>
-            <button type="button" class="sb-row-btn danger" data-action="delete-item" data-path="${esc(entry.path)}" data-name="${esc(entry.name)}" title="Delete">Del</button>`;
+            <button type="button" class="sb-row-btn icon-only" data-action="download-item" data-path="${esc(entry.path)}" title="Download file" aria-label="Download file">${iconSvg('download', 12)}</button>
+            <button type="button" class="sb-row-btn icon-only" data-action="zip-item" data-path="${esc(entry.path)}" data-name="${esc(entry.name)}" title="Compress file to .zip" aria-label="Compress file to .zip">${iconSvg('archive', 12)}</button>
+            <button type="button" class="sb-row-btn icon-only" data-action="copy-abs" data-path="${esc(entry.path)}" title="Copy absolute path" aria-label="Copy absolute path">${iconSvg('copy', 12)}</button>
+            <button type="button" class="sb-row-btn icon-only" data-action="duplicate" data-path="${esc(entry.path)}" data-name="${esc(entry.name)}" title="Duplicate file" aria-label="Duplicate file">${iconSvg('duplicate', 12)}</button>
+            <button type="button" class="sb-row-btn icon-only" data-action="rename" data-path="${esc(entry.path)}" data-name="${esc(entry.name)}" title="Rename" aria-label="Rename">${iconSvg('pencil', 12)}</button>
+            <button type="button" class="sb-row-btn icon-only danger" data-action="delete-item" data-path="${esc(entry.path)}" data-name="${esc(entry.name)}" title="Delete" aria-label="Delete">${iconSvg('trash', 12)}</button>`;
         }
 
         return `
@@ -746,42 +771,42 @@
     const bm = d.isDirectory && isBookmarked(d.path);
     const quickActions = [];
     quickActions.push(
-      `<button type="button" class="sb-btn primary sm" data-action="download-item" data-path="${esc(d.path)}">&#8595; ${d.isDirectory ? 'Download (.zip)' : 'Download'}</button>`
+      `<button type="button" class="sb-btn primary sm" data-action="download-item" data-path="${esc(d.path)}">${iconSvg('download', 12)}<span>${d.isDirectory ? 'Download (.zip)' : 'Download'}</span></button>`
     );
     if (d.isDirectory) {
       quickActions.push(
-        `<button type="button" class="sb-btn sm" data-action="upload-into-dir" data-path="${esc(d.path)}">&#8593; Upload Here</button>`
+        `<button type="button" class="sb-btn sm" data-action="upload-into-dir" data-path="${esc(d.path)}">${iconSvg('upload', 12)}<span>Upload Here</span></button>`
       );
     }
     quickActions.push(
-      `<button type="button" class="sb-btn sm" data-action="copy-abs" data-path="${esc(d.path)}">Copy Abs Path</button>`
+      `<button type="button" class="sb-btn sm" data-action="copy-abs" data-path="${esc(d.path)}">${iconSvg('copy', 12)}<span>Copy Abs Path</span></button>`
     );
     quickActions.push(
-      `<button type="button" class="sb-btn sm" data-action="copy-name" data-name="${esc(d.name)}">Copy Name</button>`
+      `<button type="button" class="sb-btn sm" data-action="copy-name" data-name="${esc(d.name)}">${iconSvg('copy', 12)}<span>Copy Name</span></button>`
     );
     if (d.isDirectory) {
       quickActions.push(
-        `<button type="button" class="sb-btn sm${bm ? ' bookmarked' : ''}" data-action="toggle-bookmark" data-path="${esc(d.path)}" data-name="${esc(d.name)}">${bm ? '★ Bookmarked' : '☆ Bookmark'}</button>`
+        `<button type="button" class="sb-btn sm${bm ? ' bookmarked' : ''}" data-action="toggle-bookmark" data-path="${esc(d.path)}" data-name="${esc(d.name)}">${iconSvg(bm ? 'star-filled' : 'star', 12)}<span>${bm ? 'Bookmarked' : 'Bookmark'}</span></button>`
       );
       quickActions.push(
-        `<button type="button" class="sb-btn sm" data-action="zip-item" data-path="${esc(d.path)}" data-name="${esc(d.name)}">Zip Folder</button>`
+        `<button type="button" class="sb-btn sm" data-action="zip-item" data-path="${esc(d.path)}" data-name="${esc(d.name)}">${iconSvg('archive', 12)}<span>Zip Folder</span></button>`
       );
     } else {
       if (d.isArchive) {
         quickActions.push(
-          `<button type="button" class="sb-btn primary sm" data-action="extract-item" data-path="${esc(d.path)}" data-name="${esc(d.name)}">Extract Archive</button>`
+          `<button type="button" class="sb-btn primary sm" data-action="extract-item" data-path="${esc(d.path)}" data-name="${esc(d.name)}">${iconSvg('archive-extract', 12)}<span>Extract Archive</span></button>`
         );
       } else {
         quickActions.push(
-          `<button type="button" class="sb-btn sm" data-action="zip-item" data-path="${esc(d.path)}" data-name="${esc(d.name)}">Zip File</button>`
+          `<button type="button" class="sb-btn sm" data-action="zip-item" data-path="${esc(d.path)}" data-name="${esc(d.name)}">${iconSvg('archive', 12)}<span>Zip File</span></button>`
         );
       }
       quickActions.push(
-        `<button type="button" class="sb-btn sm" data-action="toggle-exec" data-path="${esc(d.path)}">${d.isExecutable ? 'Remove +x' : 'Make +x'}</button>`
+        `<button type="button" class="sb-btn sm" data-action="toggle-exec" data-path="${esc(d.path)}">${iconSvg('terminal', 12)}<span>${d.isExecutable ? 'Remove +x' : 'Make +x'}</span></button>`
       );
     }
     quickActions.push(
-      `<button type="button" class="sb-btn sm" data-action="chmod-prompt" data-path="${esc(d.path)}" data-name="${esc(d.name)}" data-mode="${esc((d.modeOctal || '0644').slice(1))}">Chmod (${esc(d.modeOctal || '')})</button>`
+      `<button type="button" class="sb-btn sm" data-action="chmod-prompt" data-path="${esc(d.path)}" data-name="${esc(d.name)}" data-mode="${esc((d.modeOctal || '0644').slice(1))}">${iconSvg('terminal', 12)}<span>Chmod (${esc(d.modeOctal || '')})</span></button>`
     );
 
     let extraCardHtml = '';
@@ -1725,6 +1750,7 @@
   });
 
   async function init() {
+    window.FEIcons?.hydrateIcons(document);
     try {
       const st = await apiGet('/api/sidebar/state');
       applyServerSidebarState(st);

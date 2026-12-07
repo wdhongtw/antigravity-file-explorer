@@ -8,7 +8,20 @@
   --primary: #3b82f6;
   --primary-foreground: #ffffff;
   --border: rgba(255, 255, 255, 0.12);
-  --fe-add-bg: rgba(34, 197, 94, 0.15);
+  --fe-add-bg: rgba(34, 197, 94, 0.14);
+  --fe-add-fg: #15803d;
+  --fe-del-bg: rgba(239, 68, 68, 0.14);
+  --fe-del-fg: #b91c1c;
+  --fe-mod-bg: rgba(234, 179, 8, 0.16);
+  --fe-mod-fg: #a16207;
+  --fe-info-bg: rgba(59, 130, 246, 0.14);
+  --fe-info-fg: #1d4ed8;
+  --fe-purple-bg: rgba(168, 85, 247, 0.14);
+  --fe-purple-fg: #7e22ce;
+}
+
+:root[data-theme="dark"] {
+  --fe-add-bg: rgba(34, 197, 94, 0.16);
   --fe-add-fg: #4ade80;
   --fe-del-bg: rgba(239, 68, 68, 0.16);
   --fe-del-fg: #f87171;
@@ -39,6 +52,19 @@ body {
 
 .hidden {
   display: none !important;
+}
+
+.fe-icon {
+  display: inline-block;
+  vertical-align: middle;
+  flex-shrink: 0;
+}
+
+[data-icon] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
 }
 
 .sb-app {
@@ -333,15 +359,21 @@ body {
 }
 
 .sb-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 24px;
   border: 1px solid var(--border, rgba(128, 128, 128, 0.26));
   background: var(--background, #141417);
   color: var(--foreground, inherit);
   border-radius: 5px;
-  padding: 4px 8px;
+  padding: 0 8px;
   font-size: 11px;
-  line-height: 1.2;
+  line-height: 1;
   cursor: pointer;
   white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .sb-btn:hover:not(:disabled) {
@@ -531,13 +563,16 @@ body {
 }
 
 .sb-link-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
   border: none;
   background: transparent;
   color: var(--primary, #3b82f6);
   font-size: 11px;
   font-weight: 600;
   cursor: pointer;
-  padding: 1px 4px;
+  padding: 2px 5px;
   border-radius: 4px;
 }
 
@@ -612,13 +647,22 @@ body {
 }
 
 .sb-drag-handle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   color: var(--muted-foreground, #a1a1aa);
   opacity: 0.45;
   flex-shrink: 0;
-  font-size: 11px;
   line-height: 1;
   user-select: none;
-  margin-right: 2px;
+}
+
+.sb-bm-star {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--fe-mod-fg);
+  flex-shrink: 0;
 }
 
 .sb-nav-item:hover .sb-drag-handle {
@@ -701,7 +745,7 @@ body {
 .sb-table-header {
   flex-shrink: 0;
   display: grid;
-  grid-template-columns: 28px minmax(180px, 1fr) 86px 96px 136px 240px;
+  grid-template-columns: 28px minmax(180px, 1fr) 86px 96px 136px 158px;
   align-items: center;
   gap: 8px;
   padding: 6px 12px;
@@ -724,6 +768,13 @@ body {
   align-items: center;
   gap: 4px;
   cursor: pointer;
+}
+
+.sb-sort-ind {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 11px;
 }
 
 .sb-col-sort:hover {
@@ -752,7 +803,7 @@ body {
 
 .sb-file-row {
   display: grid;
-  grid-template-columns: 28px minmax(180px, 1fr) 86px 96px 136px 240px;
+  grid-template-columns: 28px minmax(180px, 1fr) 86px 96px 136px 158px;
   align-items: center;
   gap: 8px;
   height: 28px;
@@ -794,11 +845,11 @@ body {
 }
 
 .sb-item-icon.dir {
-  color: #60a5fa;
+  color: var(--fe-info-fg);
 }
 
 .sb-item-icon.archive {
-  color: #f59e0b;
+  color: var(--fe-mod-fg);
 }
 
 .sb-item-icon.file {
@@ -870,14 +921,27 @@ body {
   background: var(--card, #1c1c21);
   color: var(--foreground, #e4e4e7);
   border-radius: 3px;
-  height: 18px;
+  height: 20px;
   padding: 0 5px;
   font-size: 10px;
-  line-height: 16px;
+  line-height: 1;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  gap: 3px;
+  flex-shrink: 0;
+}
+
+.sb-row-btn.icon-only {
+  width: 22px;
+  height: 22px;
+  padding: 0;
+}
+
+.sb-nav-actions .sb-row-btn.icon-only {
+  width: 20px;
+  height: 20px;
 }
 
 .sb-row-btn:hover {

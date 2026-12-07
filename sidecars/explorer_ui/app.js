@@ -11,6 +11,8 @@
   const POLL_INTERVAL_MS = 4000;
   const MAX_TREE_DEPTH = 32;
   const $ = (id) => document.getElementById(id);
+  const iconSvg = (name, size = 14, className = '') =>
+    window.FEIcons?.svg(name, { size, className }) || '';
 
   const state = {
     conversationId: '',
@@ -351,7 +353,7 @@
     }
     if (chevronEl) {
       chevronEl.classList.toggle('hidden', !canExpand);
-      chevronEl.innerHTML = expanded ? '&#9662;' : '&#9656;';
+      chevronEl.innerHTML = iconSvg(expanded ? 'chevron-down' : 'chevron-right', 12);
     }
     listWrapEl?.classList.toggle('hidden', !expanded);
 
@@ -405,11 +407,12 @@
               <code class="root-row-path">${esc(r.displayPath)}</code>
               <button
                 type="button"
-                class="row-btn root-copy-btn"
+                class="row-btn icon-only root-copy-btn"
                 data-action="copy-root-path"
                 data-path="${esc(r.path)}"
                 title="Copy absolute root path"
-              >Copy</button>
+                aria-label="Copy absolute root path"
+              >${iconSvg('copy', 12)}</button>
             </div>
           </div>`;
       })
@@ -525,25 +528,6 @@
     }
   }
 
-  function folderSvg(isOpen) {
-    if (isOpen) {
-      return `<svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-        <path d="M1.5 4C1.5 3.17 2.17 2.5 3 2.5h3.17c.4 0 .78.16 1.06.44l1.12 1.12c.28.28.66.44 1.06.44H13c.83 0 1.5.67 1.5 1.5v1H2.8L1.5 12V4Z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/>
-        <path d="M2.6 7h11.65l-1.35 5.5H1.5L2.6 7Z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/>
-      </svg>`;
-    }
-    return `<svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-      <path d="M1.5 4C1.5 3.17 2.17 2.5 3 2.5h3.17c.4 0 .78.16 1.06.44l1.12 1.12c.28.28.66.44 1.06.44H13c.83 0 1.5.67 1.5 1.5v6c0 .83-.67 1.5-1.5 1.5H3c-.83 0-1.5-.67-1.5-1.5V4Z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/>
-    </svg>`;
-  }
-
-  function fileSvg() {
-    return `<svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-      <path d="M3.5 2.5h5.8L12.5 5.7v7.8c0 .55-.45 1-1 1h-8c-.55 0-1-.45-1-1v-10c0-.55.45-1 1-1Z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/>
-      <path d="M9 2.5v3.5h3.5" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/>
-    </svg>`;
-  }
-
   function renderTreeRowsHtml(rootPath, dirPath, depth, expandedSet) {
     if (depth > MAX_TREE_DEPTH) return '';
     const key = cacheKey(rootPath, dirPath);
@@ -565,26 +549,30 @@
     for (const entry of entries) {
       const isExpanded = entry.isDirectory && expandedSet.has(entry.path);
       const isSelected = entry.path === state.selectedItemPath;
-      const caret = entry.isDirectory ? (isExpanded ? '&#9662;' : '&#9656;') : '';
-      const icon = entry.isDirectory ? folderSvg(isExpanded) : fileSvg();
+      const caret = entry.isDirectory
+        ? iconSvg(isExpanded ? 'chevron-down' : 'chevron-right', 11)
+        : '';
+      const icon = entry.isDirectory
+        ? iconSvg(isExpanded ? 'folder-open' : 'folder', 14)
+        : iconSvg('file', 14);
       const symlinkBadge = entry.isSymlink ? '<span class="symlink-badge">symlink</span>' : '';
 
       const relCopyPath = entry.relPath || entry.name;
       const actionsHtml = entry.isDirectory
         ? `
-          <button type="button" class="row-btn" data-action="new-file" data-path="${esc(entry.path)}" title="New file in ${esc(entry.name)}">+File</button>
-          <button type="button" class="row-btn" data-action="new-folder" data-path="${esc(entry.path)}" title="New folder in ${esc(entry.name)}">+Dir</button>
-          <button type="button" class="row-btn" data-action="upload-to-dir" data-path="${esc(entry.path)}" title="Upload files into ${esc(entry.name)}">&#8593;Up</button>
-          <button type="button" class="row-btn" data-action="download" data-path="${esc(entry.path)}" title="Download folder as .zip">Dl</button>
-          <button type="button" class="row-btn" data-action="copy-path" data-path="${esc(relCopyPath)}" title="Copy relative path">Copy</button>
-          <button type="button" class="row-btn" data-action="rename" data-path="${esc(entry.path)}" data-name="${esc(entry.name)}" title="Rename">Ren</button>
-          <button type="button" class="row-btn danger" data-action="delete" data-path="${esc(entry.path)}" data-name="${esc(entry.name)}" title="Delete">Del</button>`
+          <button type="button" class="row-btn icon-only" data-action="new-file" data-path="${esc(entry.path)}" title="New file in ${esc(entry.name)}" aria-label="New file in ${esc(entry.name)}">${iconSvg('file-plus', 12)}</button>
+          <button type="button" class="row-btn icon-only" data-action="new-folder" data-path="${esc(entry.path)}" title="New folder in ${esc(entry.name)}" aria-label="New folder in ${esc(entry.name)}">${iconSvg('folder-plus', 12)}</button>
+          <button type="button" class="row-btn icon-only" data-action="upload-to-dir" data-path="${esc(entry.path)}" title="Upload files into ${esc(entry.name)}" aria-label="Upload files into ${esc(entry.name)}">${iconSvg('upload', 12)}</button>
+          <button type="button" class="row-btn icon-only" data-action="download" data-path="${esc(entry.path)}" title="Download folder as .zip" aria-label="Download folder as .zip">${iconSvg('download', 12)}</button>
+          <button type="button" class="row-btn icon-only" data-action="copy-path" data-path="${esc(relCopyPath)}" title="Copy relative path" aria-label="Copy relative path">${iconSvg('copy', 12)}</button>
+          <button type="button" class="row-btn icon-only" data-action="rename" data-path="${esc(entry.path)}" data-name="${esc(entry.name)}" title="Rename" aria-label="Rename">${iconSvg('pencil', 12)}</button>
+          <button type="button" class="row-btn icon-only danger" data-action="delete" data-path="${esc(entry.path)}" data-name="${esc(entry.name)}" title="Delete" aria-label="Delete">${iconSvg('trash', 12)}</button>`
         : `
-          <button type="button" class="row-btn" data-action="open-file" data-path="${esc(entry.path)}" data-uri="${esc(entry.uri)}" title="Open in native File Preview">Open</button>
-          <button type="button" class="row-btn" data-action="download" data-path="${esc(entry.path)}" title="Download file">Dl</button>
-          <button type="button" class="row-btn" data-action="copy-path" data-path="${esc(relCopyPath)}" title="Copy relative path">Copy</button>
-          <button type="button" class="row-btn" data-action="rename" data-path="${esc(entry.path)}" data-name="${esc(entry.name)}" title="Rename">Ren</button>
-          <button type="button" class="row-btn danger" data-action="delete" data-path="${esc(entry.path)}" data-name="${esc(entry.name)}" title="Delete">Del</button>`;
+          <button type="button" class="row-btn icon-only" data-action="open-file" data-path="${esc(entry.path)}" data-uri="${esc(entry.uri)}" title="Open in native File Preview" aria-label="Open in native File Preview">${iconSvg('open-file', 12)}</button>
+          <button type="button" class="row-btn icon-only" data-action="download" data-path="${esc(entry.path)}" title="Download file" aria-label="Download file">${iconSvg('download', 12)}</button>
+          <button type="button" class="row-btn icon-only" data-action="copy-path" data-path="${esc(relCopyPath)}" title="Copy relative path" aria-label="Copy relative path">${iconSvg('copy', 12)}</button>
+          <button type="button" class="row-btn icon-only" data-action="rename" data-path="${esc(entry.path)}" data-name="${esc(entry.name)}" title="Rename" aria-label="Rename">${iconSvg('pencil', 12)}</button>
+          <button type="button" class="row-btn icon-only danger" data-action="delete" data-path="${esc(entry.path)}" data-name="${esc(entry.name)}" title="Delete" aria-label="Delete">${iconSvg('trash', 12)}</button>`;
 
       htmlParts.push(`
         <div
@@ -627,7 +615,7 @@
     const headerHtml = `
       <div class="search-header">
         <span>Search results for <strong>"${esc(state.searchQuery)}"</strong> (${results.length}${state.searchResults?.truncated ? '+' : ''})</span>
-        <button type="button" class="ghost-btn sm" id="btn-clear-search">Clear</button>
+        <button type="button" class="ghost-btn sm" id="btn-clear-search">${iconSvg('x', 11)}<span>Clear</span></button>
       </div>`;
 
     if (results.length === 0) {
@@ -641,7 +629,7 @@
     const rowsHtml = results
       .map((entry) => {
         const isSelected = entry.path === state.selectedItemPath;
-        const icon = entry.isDirectory ? folderSvg(false) : fileSvg();
+        const icon = entry.isDirectory ? iconSvg('folder', 14) : iconSvg('file', 14);
         return `
           <div
             class="tree-row${entry.isDirectory ? ' is-dir' : ' is-file'}${isSelected ? ' selected' : ''}"
@@ -657,10 +645,10 @@
             <div class="tree-row-right">
               ${!entry.isDirectory ? `<span class="file-size">${esc(formatBytes(entry.size))}</span>` : ''}
               <div class="row-actions">
-                ${!entry.isDirectory ? `<button type="button" class="row-btn" data-action="open-file" data-path="${esc(entry.path)}" data-uri="${esc(entry.uri)}">Open</button>` : ''}
-                <button type="button" class="row-btn" data-action="download" data-path="${esc(entry.path)}" title="Download">Dl</button>
-                <button type="button" class="row-btn" data-action="reveal-in-tree" data-path="${esc(entry.path)}" data-isdir="${entry.isDirectory ? '1' : '0'}">Reveal</button>
-                <button type="button" class="row-btn" data-action="copy-path" data-path="${esc(entry.relPath || entry.name)}" title="Copy relative path">Copy</button>
+                ${!entry.isDirectory ? `<button type="button" class="row-btn icon-only" data-action="open-file" data-path="${esc(entry.path)}" data-uri="${esc(entry.uri)}" title="Open in native File Preview" aria-label="Open in native File Preview">${iconSvg('open-file', 12)}</button>` : ''}
+                <button type="button" class="row-btn icon-only" data-action="download" data-path="${esc(entry.path)}" title="Download" aria-label="Download">${iconSvg('download', 12)}</button>
+                <button type="button" class="row-btn icon-only" data-action="reveal-in-tree" data-path="${esc(entry.path)}" data-isdir="${entry.isDirectory ? '1' : '0'}" title="Reveal in tree" aria-label="Reveal in tree">${iconSvg('reveal', 12)}</button>
+                <button type="button" class="row-btn icon-only" data-action="copy-path" data-path="${esc(entry.relPath || entry.name)}" title="Copy relative path" aria-label="Copy relative path">${iconSvg('copy', 12)}</button>
               </div>
             </div>
           </div>`;
@@ -1261,6 +1249,7 @@
   }
 
   async function init() {
+    window.FEIcons?.hydrateIcons(document);
     state.conversationId = resolveConversationId();
     lastRefreshAt = Date.now();
     await refreshAll({ silent: false });

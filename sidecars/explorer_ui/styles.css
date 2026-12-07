@@ -54,6 +54,19 @@ body {
   display: none !important;
 }
 
+.fe-icon {
+  display: inline-block;
+  vertical-align: middle;
+  flex-shrink: 0;
+}
+
+[data-icon] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
 .app {
   display: flex;
   flex-direction: column;
@@ -169,9 +182,9 @@ body {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 10px;
+  width: 12px;
+  height: 12px;
   color: var(--muted-foreground, #a1a1aa);
-  font-size: 10px;
   flex-shrink: 0;
 }
 
@@ -428,7 +441,13 @@ body {
   display: flex;
   align-items: center;
   gap: 4px;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.active-root-actions::-webkit-scrollbar {
+  display: none;
 }
 
 .collapse-all-btn {
@@ -436,14 +455,26 @@ body {
 }
 
 .ghost-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 22px;
   border: 1px solid var(--border, rgba(128, 128, 128, 0.25));
   background: var(--card, transparent);
   color: var(--foreground, inherit);
   border-radius: 4px;
-  padding: 3px 7px;
+  padding: 0 7px;
   font-size: 11px;
+  line-height: 1;
   cursor: pointer;
   white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.ghost-btn.icon-only {
+  width: 22px;
+  padding: 0;
 }
 
 .ghost-btn:hover {
@@ -647,7 +678,7 @@ body {
 }
 
 .tree-icon.dir-icon {
-  color: #60a5fa;
+  color: var(--fe-info-fg);
 }
 
 .tree-icon.file-icon {
@@ -718,14 +749,21 @@ body {
   background: var(--card, #1c1c21);
   color: var(--foreground, #e4e4e7);
   border-radius: 3px;
-  height: 18px;
+  height: 20px;
   padding: 0 5px;
   font-size: 10px;
-  line-height: 16px;
+  line-height: 1;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  gap: 3px;
+  flex-shrink: 0;
+}
+
+.row-btn.icon-only {
+  width: 20px;
+  padding: 0;
 }
 
 .row-btn:hover {
