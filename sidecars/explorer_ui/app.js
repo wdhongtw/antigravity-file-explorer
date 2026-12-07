@@ -18,6 +18,8 @@
     projectName: '',
     roots: [],
     selectedRootPath: '',
+    rootsExpanded: null, // null = auto (>1 roots expanded), boolean = manual override persisted per conversation
+    uiStateSavingCount: 0,
     selectedItemPath: '',
     selectedItemIsDir: false,
     showHidden: true,
@@ -320,19 +322,43 @@
     return collected;
   }
 
+  function isRootsExpanded() {
+    if (state.roots.length === 0) return false;
+    if (state.rootsExpanded !== null) return state.rootsExpanded;
+    return state.roots.length > 1;
+  }
+
   function renderHeaderAndRoots() {
     if ($('count-roots')) {
       $('count-roots').textContent = String(state.roots.length);
     }
 
+    const headerEl = document.querySelector('.header');
+    const toggleBtn = $('btn-toggle-roots');
+    const chevronEl = $('root-toggle-chevron');
+    const summaryEl = $('root-active-summary');
+    const listWrapEl = $('root-list-wrap');
     const listEl = $('root-list');
     const toolbarEl = $('explorer-toolbar');
 
+    const canExpand = state.roots.length > 0;
+    const expanded = isRootsExpanded();
+
+    headerEl?.classList.toggle('is-expanded', expanded);
+    if (toggleBtn) {
+      toggleBtn.disabled = !canExpand;
+      toggleBtn.setAttribute('aria-expanded', expanded ? 'true' : 'false');
+    }
+    if (chevronEl) {
+      chevronEl.classList.toggle('hidden', !canExpand);
+      chevronEl.innerHTML = expanded ? '&#9662;' : '&#9656;';
+    }
+    listWrapEl?.classList.toggle('hidden', !expanded);
+
     if (state.roots.length === 0) {
-      setHtmlIfChanged(
-        listEl,
-        '<div class="empty-state">No associated folders in this session</div>'
-      );
+      setHtmlIfChanged(listEl, '');
+      setHtmlIfChanged(summaryEl, '');
+      summaryEl?.removeAttribute('title');
       toolbarEl.classList.add('hidden');
       return;
     }
@@ -393,9 +419,25 @@
 
     const activeRoot = state.roots.find((r) => r.path === state.selectedRootPath);
     if (!activeRoot) {
+      setHtmlIfChanged(summaryEl, '');
+      summaryEl?.removeAttribute('title');
       toolbarEl.classList.add('hidden');
       return;
     }
+
+    if (summaryEl) {
+      const statusPill = !activeRoot.existsOnDisk
+        ? '<span class="source-pill src-missing">Missing</span>'
+        : `<span class="source-pill src-${esc(activeRoot.primarySource)}">${esc(sourceTagText(activeRoot.primarySource))}</span>`;
+      summaryEl.title = activeRoot.path || activeRoot.displayPath || '';
+      setHtmlIfChanged(
+        summaryEl,
+        `${statusPill}
+         <span class="active-root-name">${esc(activeRoot.name)}</span>
+         <span class="active-root-path">${esc(activeRoot.displayPath)}</span>`
+      );
+    }
+
     toolbarEl.classList.remove('hidden');
   }
 
@@ -778,6 +820,14 @@
       state.roots = data.folders || [];
       state.projectId = data.projectId || '';
       state.projectName = data.projectName || '';
+      if (
+        state.uiStateSavingCount === 0 &&
+        data.uiState &&
+        (data.uiState.rootsExpanded === null ||
+          typeof data.uiState.rootsExpanded === 'boolean')
+      ) {
+        state.rootsExpanded = data.uiState.rootsExpanded;
+      }
 
       if (state.roots.length === 0) {
         state.selectedRootPath = '';
@@ -1051,14 +1101,42 @@
   });
 
   document.addEventListener('keydown', async (e) => {
-    if (!state.mutation) return;
-    if (e.key === 'Escape') {
-      e.preventDefault();
-      state.mutation = null;
-      renderMutationBar();
-    } else if (e.key === 'Enter' && e.target.id === 'mutation-input') {
-      e.preventDefault();
-      await executeMutation();
+    if (state.mutation) {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        state.mutation = null;
+        renderMutationBar();
+      } else if (e.key === 'Enter' && e.target.id === 'mutation-input') {
+        e.preventDefault();
+        await executeMutation();
+      }
+      return;
+    }
+    if (e.key === 'Enter' || e.key === ' ') {
+      const rootRow = e.target.closest?.('[data-select-root]');
+      if (rootRow) {
+        e.preventDefault();
+        await selectRootFolder(rootRow.dataset.selectRoot);
+      }
+    }
+  });
+
+  $('btn-toggle-roots')?.addEventListener('click', async () => {
+    if (state.roots.length === 0) return;
+    const nextExpanded = !isRootsExpanded();
+    state.rootsExpanded = nextExpanded;
+    renderHeaderAndRoots();
+    if (!state.conversationId) return;
+    state.uiStateSavingCount++;
+    try {
+      await apiPost('/api/ui-state', {
+        conversationId: state.conversationId,
+        rootsExpanded: nextExpanded,
+      });
+    } catch {
+      // Keep local toggle state if background persistence fails transiently
+    } finally {
+      state.uiStateSavingCount = Math.max(0, state.uiStateSavingCount - 1);
     }
   });
 

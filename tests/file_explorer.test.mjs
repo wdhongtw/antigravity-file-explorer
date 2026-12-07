@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
 import {
+  chmodSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readFileSync,
   rmSync,
   symlinkSync,
   writeFileSync,
@@ -28,9 +30,13 @@ import {
   uploadFilesInRoot,
 } from '../lib/file_service.mjs';
 import {
+  clearConversationMetadataCache,
   extractFolderStepAction,
   getSessionFolderState,
   normalizeFolderPath,
+  queryConversationMetadataOnDemand,
+  resolveAgentApiInvocation,
+  setSessionFolderUiState,
 } from '../lib/session_folders.mjs';
 import { SidebarStore } from '../lib/sidebar_store.mjs';
 import { handleToolCall } from '../mcp/folder_mcp.mjs';
@@ -185,6 +191,181 @@ test('folder_unregister removes folder from session state', async () => {
 
     assert.equal(state.folders.length, 1);
     assert.equal(state.folders[0].path, '/tmp/dir-a');
+  } finally {
+    rmSync(pluginDataDir, { recursive: true, force: true });
+  }
+});
+
+test('queryConversationMetadataOnDemand invokes ANTIGRAVITY_AGENTAPI_EXE with agentapi subcommand, caches results, and tracks all project folders in declared order', async () => {
+  const tempRoot = mkdtempSync(join(tmpdir(), 'fe-agentapi-'));
+  const prevExe = process.env.ANTIGRAVITY_AGENTAPI_EXE;
+  const prevLs = process.env.ANTIGRAVITY_LS_ADDRESS;
+  try {
+    // 1. Without ANTIGRAVITY_AGENTAPI_EXE or ANTIGRAVITY_LS_ADDRESS (stdio MCP), skip spawning
+    delete process.env.ANTIGRAVITY_AGENTAPI_EXE;
+    delete process.env.ANTIGRAVITY_LS_ADDRESS;
+    assert.equal(
+      resolveAgentApiInvocation(['get-conversation-metadata', 'c-none']),
+      null
+    );
+
+    // 2. With ANTIGRAVITY_AGENTAPI_EXE set, verify ['agentapi', 'get-conversation-metadata', id]
+    const projectsDir = join(tempRoot, 'projects');
+    const pluginDataDir = join(tempRoot, 'plugin_data');
+    const countFile = join(tempRoot, 'calls.txt');
+    const dirZ = join(tempRoot, 'z-repo');
+    const dirA = join(tempRoot, 'a-sync');
+    const dirM = join(tempRoot, 'm-core');
+    const dirB = join(tempRoot, 'b-base');
+    for (const d of [projectsDir, pluginDataDir, dirZ, dirA, dirM, dirB]) {
+      mkdirSync(d, { recursive: true });
+    }
+
+    writeFileSync(
+      join(projectsDir, 'proj-multi.json'),
+      JSON.stringify({
+        id: 'proj-multi',
+        name: 'multi-repo-proj',
+        projectResources: {
+          resources: [
+            { gitFolder: { folderUri: `file://${dirZ}` } },
+            { gitFolder: { folderUri: `file://${dirA}` } },
+            { gitFolder: { folderUri: `file://${dirM}` } },
+            { folderUri: `file://${dirB}` },
+          ],
+        },
+      }),
+      'utf-8'
+    );
+
+    const fakeExe = join(tempRoot, 'fake-host-server');
+    const fakeScript = `#!/usr/bin/env node
+const fs = require('node:fs');
+fs.appendFileSync(${JSON.stringify(countFile)}, JSON.stringify(process.argv.slice(2)) + '\\n');
+if (process.argv[2] !== 'agentapi' || process.argv[3] !== 'get-conversation-metadata') {
+  process.stderr.write('missing agentapi subcommand\\n');
+  process.exit(2);
+}
+const payload = {
+  response: {
+    conversationMetadata: {
+      metadata: {
+        projectId: 'proj-multi',
+        environmentId: '',
+        workspaceUris: [${JSON.stringify(`file://${dirZ}`)}, ${JSON.stringify(`file://${dirA}`)}],
+      },
+    },
+  },
+};
+setTimeout(() => {
+  process.stdout.write(JSON.stringify(payload) + '\\n');
+}, 40);
+`;
+    writeFileSync(fakeExe, fakeScript, 'utf-8');
+    chmodSync(fakeExe, 0o755);
+
+    process.env.ANTIGRAVITY_AGENTAPI_EXE = fakeExe;
+    clearConversationMetadataCache();
+
+    const inv = resolveAgentApiInvocation([
+      'get-conversation-metadata',
+      'conv-multi',
+    ]);
+    assert.deepEqual(inv, {
+      file: fakeExe,
+      args: ['agentapi', 'get-conversation-metadata', 'conv-multi'],
+    });
+
+    // In-flight deduplication: two concurrent calls only spawn once
+    const [m1, m2] = await Promise.all([
+      queryConversationMetadataOnDemand('conv-multi'),
+      queryConversationMetadataOnDemand('conv-multi'),
+    ]);
+    assert.equal(m1.projectId, 'proj-multi');
+    assert.equal(m2.projectId, 'proj-multi');
+
+    // Subsequent call within TTL hits cache without respawning
+    const state = await getSessionFolderState('conv-multi', null, {
+      pluginDataDir,
+      projectsDirs: [projectsDir],
+      includeBrainDir: false,
+    });
+    const callLines = readFileSync(countFile, 'utf-8').trim().split('\n');
+    assert.equal(callLines.length, 1);
+
+    // All 4 project folders appear in declared order (workspace+project first, then remaining project folders)
+    assert.equal(state.projectId, 'proj-multi');
+    assert.equal(state.projectName, 'multi-repo-proj');
+    assert.deepEqual(
+      state.folders.map((f) => f.path),
+      [dirZ, dirA, dirM, dirB]
+    );
+    assert.deepEqual(state.folders[0].sources, ['workspace', 'project']);
+    assert.deepEqual(state.folders[3].sources, ['project']);
+  } finally {
+    clearConversationMetadataCache();
+    if (prevExe === undefined) delete process.env.ANTIGRAVITY_AGENTAPI_EXE;
+    else process.env.ANTIGRAVITY_AGENTAPI_EXE = prevExe;
+    if (prevLs === undefined) delete process.env.ANTIGRAVITY_LS_ADDRESS;
+    else process.env.ANTIGRAVITY_LS_ADDRESS = prevLs;
+    rmSync(tempRoot, { recursive: true, force: true });
+  }
+});
+
+test('setSessionFolderUiState persists per-conversation rootsExpanded across reloads and MCP mutations', async () => {
+  const pluginDataDir = mkdtempSync(join(tmpdir(), 'fe-uistate-'));
+  try {
+    const convA = 'conv-ui-a';
+    const convB = 'conv-ui-b';
+
+    const initialA = await getSessionFolderState(convA, null, {
+      pluginDataDir,
+      skipAgentApi: true,
+      includeBrainDir: false,
+    });
+    assert.equal(initialA.uiState.rootsExpanded, null);
+
+    const savedA = setSessionFolderUiState(
+      convA,
+      { rootsExpanded: false },
+      { pluginDataDir }
+    );
+    assert.equal(savedA.uiState.rootsExpanded, false);
+
+    // Registering a folder via MCP must preserve persisted uiState
+    await handleToolCall(
+      {
+        name: 'folder_register',
+        arguments: { path: '/tmp/ui-dir', label: 'UI Dir' },
+        _meta: { 'antigravity.google/conversation_id': convA },
+      },
+      { pluginDataDir, skipAgentApi: true, includeBrainDir: false }
+    );
+
+    const reloadedA = await getSessionFolderState(convA, null, {
+      pluginDataDir,
+      skipAgentApi: true,
+      includeBrainDir: false,
+    });
+    assert.equal(reloadedA.uiState.rootsExpanded, false);
+    assert.equal(reloadedA.folders.length, 1);
+
+    // Independent conversation retains its own default (null)
+    const stateB = await getSessionFolderState(convB, null, {
+      pluginDataDir,
+      skipAgentApi: true,
+      includeBrainDir: false,
+    });
+    assert.equal(stateB.uiState.rootsExpanded, null);
+
+    // Flipping back to true persists cleanly
+    setSessionFolderUiState(convA, { rootsExpanded: true }, { pluginDataDir });
+    const reloadedA2 = await getSessionFolderState(convA, null, {
+      pluginDataDir,
+      skipAgentApi: true,
+      includeBrainDir: false,
+    });
+    assert.equal(reloadedA2.uiState.rootsExpanded, true);
   } finally {
     rmSync(pluginDataDir, { recursive: true, force: true });
   }

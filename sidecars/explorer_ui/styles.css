@@ -91,15 +91,20 @@ body {
   background: color-mix(in srgb, var(--muted-foreground, #71717a) 62%, transparent);
 }
 
-/* Header */
+/* Header: Collapsible Root Folder Deck */
 .header {
   flex-shrink: 0;
   background: var(--background, #18181b);
   border-bottom: 1px solid var(--border, rgba(128, 128, 128, 0.22));
-  padding: 8px 12px;
+  z-index: 10;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+}
+
+.header.is-expanded {
+  background: color-mix(in srgb, var(--secondary, #25252c) 45%, var(--background, #141417));
+  border-bottom: 1px solid color-mix(in srgb, var(--primary, #3b82f6) 35%, var(--border, rgba(128, 128, 128, 0.28)));
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
 }
 
 .dotfile-toggle {
@@ -115,26 +120,59 @@ body {
 
 .badge-count {
   font-size: 10px;
+  font-weight: 600;
   padding: 0 5px;
   border-radius: 999px;
   background: var(--secondary, rgba(128, 128, 128, 0.2));
   color: var(--foreground, inherit);
 }
 
-/* Clickable Root Folder Rows */
-.root-selector-box {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-}
-
-.root-selector-header {
+/* Collapsible Root Folder Toggle Bar */
+.root-toggle-bar {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 6px;
+  gap: 8px;
+  width: 100%;
+  height: 30px;
+  min-height: 30px;
+  padding: 0 12px;
+  border: none;
+  background: transparent;
+  color: var(--foreground, #e4e4e7);
+  font-family: inherit;
   font-size: 11px;
+  cursor: pointer;
+  user-select: none;
+  text-align: left;
+  flex-wrap: nowrap;
+  transition: background-color 0.12s ease;
+}
+
+.root-toggle-bar:hover:not(:disabled) {
+  background: var(--secondary, rgba(128, 128, 128, 0.12));
+}
+
+.root-toggle-bar:disabled {
+  cursor: default;
+}
+
+.root-toggle-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  flex-shrink: 0;
+}
+
+.root-toggle-chevron {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 10px;
   color: var(--muted-foreground, #a1a1aa);
+  font-size: 10px;
+  flex-shrink: 0;
 }
 
 .root-selector-label {
@@ -143,16 +181,61 @@ body {
   gap: 5px;
   font-weight: 600;
   color: var(--foreground, #e4e4e7);
+  white-space: nowrap;
+}
+
+.root-active-summary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 5px;
+  min-width: 0;
+  overflow: hidden;
+  flex-wrap: nowrap;
+}
+
+.active-root-name {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--foreground, #e4e4e7);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.active-root-path {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 10px;
+  padding: 0 5px;
+  border-radius: 4px;
+  background: var(--card, #1c1c21);
+  border: 1px solid var(--border, rgba(128, 128, 128, 0.24));
+  color: var(--muted-foreground, #a1a1aa);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 165px;
+  flex-shrink: 0;
+}
+
+.root-list-wrap {
+  padding: 6px 10px 8px;
+  border-top: 1px solid var(--border, rgba(128, 128, 128, 0.16));
 }
 
 .root-list {
   display: flex;
   flex-direction: column;
-  gap: 5px;
-  max-height: 185px;
+  gap: 4px;
+  max-height: 184px;
   overflow-y: auto;
   overflow-x: hidden;
   scrollbar-gutter: stable;
+  padding: 4px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--background, #141417) 82%, #000000 18%);
+  border: 1px solid var(--border, rgba(128, 128, 128, 0.24));
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.22);
 }
 
 .root-row {
@@ -164,11 +247,12 @@ body {
   text-align: left;
   padding: 6px 10px 6px 12px;
   border-radius: 6px;
-  border: 1px solid var(--card-border, var(--border, rgba(128, 128, 128, 0.22)));
-  background: var(--card, rgba(255, 255, 255, 0.03));
+  border: 1px solid transparent;
+  background: color-mix(in srgb, var(--card, #1c1c21) 65%, transparent);
   color: var(--foreground, #e4e4e7);
+  opacity: 0.78;
   cursor: pointer;
-  transition: border-color 0.12s ease, background-color 0.12s ease, box-shadow 0.12s ease;
+  transition: opacity 0.12s ease, border-color 0.12s ease, background-color 0.12s ease, box-shadow 0.12s ease;
 }
 
 .root-row::before {
@@ -177,21 +261,23 @@ body {
   left: 0;
   top: 5px;
   bottom: 5px;
-  width: 3px;
+  width: 3.5px;
   border-radius: 0 3px 3px 0;
   background: transparent;
   transition: background-color 0.12s ease;
 }
 
 .root-row:hover {
-  border-color: color-mix(in srgb, var(--primary, #3b82f6) 65%, var(--border, transparent));
-  background: var(--secondary, rgba(128, 128, 128, 0.1));
+  opacity: 0.96;
+  border-color: color-mix(in srgb, var(--primary, #3b82f6) 55%, var(--border, transparent));
+  background: var(--card, rgba(255, 255, 255, 0.06));
 }
 
 .root-row.active {
+  opacity: 1;
   border-color: var(--primary, #3b82f6);
-  background: color-mix(in srgb, var(--primary, #3b82f6) 12%, var(--card, #1f1f23));
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.14);
+  background: color-mix(in srgb, var(--primary, #3b82f6) 15%, var(--card, #1f1f23));
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.22);
 }
 
 .root-row.active::before {
@@ -329,6 +415,10 @@ body {
 
 /* Explorer Toolbar */
 .explorer-toolbar {
+  flex-shrink: 0;
+  background: var(--background, #18181b);
+  border-bottom: 1px solid var(--border, rgba(128, 128, 128, 0.22));
+  padding: 8px 12px;
   display: flex;
   flex-direction: column;
   gap: 6px;

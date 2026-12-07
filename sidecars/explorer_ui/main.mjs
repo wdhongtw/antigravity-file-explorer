@@ -29,7 +29,10 @@ import {
   transferItemsInRoot,
   uploadFilesInRoot,
 } from '../../lib/file_service.mjs';
-import { getSessionFolderState } from '../../lib/session_folders.mjs';
+import {
+  getSessionFolderState,
+  setSessionFolderUiState,
+} from '../../lib/session_folders.mjs';
 import { SidebarStore } from '../../lib/sidebar_store.mjs';
 import { HttpResponse, RawSidecarServer } from '../../lib/sidecar_http.mjs';
 
@@ -211,6 +214,23 @@ app.api(
     };
   },
   'GET'
+);
+
+app.api(
+  '/api/ui-state',
+  async (data) => {
+    const conversationId = String(data.conversationId || '').trim();
+    const rootsExpanded =
+      data.rootsExpanded === null || typeof data.rootsExpanded === 'boolean'
+        ? data.rootsExpanded
+        : undefined;
+    const next = setSessionFolderUiState(conversationId, { rootsExpanded });
+    return {
+      ok: true,
+      ...next,
+    };
+  },
+  'POST'
 );
 
 // Global Sidebar state & bookmark management

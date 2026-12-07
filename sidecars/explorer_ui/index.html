@@ -10,43 +10,54 @@
 <body>
   <div class="app">
     <header class="header">
-      <!-- Top Clickable Root Folder Rows -->
-      <div class="root-selector-box">
-        <div class="root-selector-header">
+      <button
+        type="button"
+        id="btn-toggle-roots"
+        class="root-toggle-bar"
+        aria-expanded="false"
+        aria-controls="root-list-wrap"
+        disabled
+      >
+        <span class="root-toggle-left">
+          <span id="root-toggle-chevron" class="root-toggle-chevron hidden" aria-hidden="true">&#9656;</span>
           <span class="root-selector-label">
             Root Folders
             <span id="count-roots" class="badge-count">0</span>
           </span>
-        </div>
+        </span>
+        <span id="root-active-summary" class="root-active-summary"></span>
+      </button>
+
+      <div id="root-list-wrap" class="root-list-wrap hidden">
         <div id="root-list" class="root-list" role="listbox" aria-label="Associated root folders"></div>
       </div>
-
-      <!-- Filter / Search & Root Actions Toolbar -->
-      <div id="explorer-toolbar" class="explorer-toolbar hidden">
-        <div class="toolbar-row">
-          <input
-            id="search-input"
-            type="search"
-            class="file-search"
-            placeholder="Filter or search files in active root…"
-            autocomplete="off"
-          >
-          <label class="dotfile-toggle" title="Show hidden dotfiles (.*)">
-            <input type="checkbox" id="chk-hidden" checked>
-            <span>.* Hidden</span>
-          </label>
-        </div>
-        <div class="active-root-actions">
-          <button id="btn-new-file" type="button" class="ghost-btn sm" title="Create new file in selected folder">+ File</button>
-          <button id="btn-new-folder" type="button" class="ghost-btn sm" title="Create new folder in selected folder">+ Folder</button>
-          <button id="btn-upload-files" type="button" class="ghost-btn sm" title="Upload files into selected folder">&#8593; Upload</button>
-          <button id="btn-upload-folder" type="button" class="ghost-btn sm" title="Upload a folder into selected folder">&#8593; Folder</button>
-          <input id="upload-files-input" type="file" multiple class="hidden">
-          <input id="upload-folder-input" type="file" webkitdirectory directory multiple class="hidden">
-          <button id="btn-collapse-all" type="button" class="ghost-btn sm collapse-all-btn" title="Collapse all expanded folders">Collapse All</button>
-        </div>
-      </div>
     </header>
+
+    <!-- Filter / Search & Root Actions Toolbar -->
+    <div id="explorer-toolbar" class="explorer-toolbar hidden">
+      <div class="toolbar-row">
+        <input
+          id="search-input"
+          type="search"
+          class="file-search"
+          placeholder="Filter or search files in active root…"
+          autocomplete="off"
+        >
+        <label class="dotfile-toggle" title="Show hidden dotfiles (.*)">
+          <input type="checkbox" id="chk-hidden" checked>
+          <span>.* Hidden</span>
+        </label>
+      </div>
+      <div class="active-root-actions">
+        <button id="btn-new-file" type="button" class="ghost-btn sm" title="Create new file in selected folder">+ File</button>
+        <button id="btn-new-folder" type="button" class="ghost-btn sm" title="Create new folder in selected folder">+ Folder</button>
+        <button id="btn-upload-files" type="button" class="ghost-btn sm" title="Upload files into selected folder">&#8593; Upload</button>
+        <button id="btn-upload-folder" type="button" class="ghost-btn sm" title="Upload a folder into selected folder">&#8593; Folder</button>
+        <input id="upload-files-input" type="file" multiple class="hidden">
+        <input id="upload-folder-input" type="file" webkitdirectory directory multiple class="hidden">
+        <button id="btn-collapse-all" type="button" class="ghost-btn sm collapse-all-btn" title="Collapse all expanded folders">Collapse All</button>
+      </div>
+    </div>
 
     <main class="explorer-body">
       <div id="tree-container" class="tree-container" role="tree" aria-label="File explorer tree">
