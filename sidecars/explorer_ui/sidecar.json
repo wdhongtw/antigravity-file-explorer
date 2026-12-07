@@ -1,9 +1,6 @@
 {
   "command": "node",
   "args": ["main.mjs"],
-  "env": {
-    "PLUGIN_DATA": "${PLUGIN_DATA}"
-  },
   "restart_policy": "always",
   "display_name": "File Explorer",
   "description": "Explore files across session workspaces, project folders, brain artifacts, and MCP-registered folders with native file preview",
