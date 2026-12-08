@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import test from 'node:test';
 import {
   chmodSync,
   existsSync,
@@ -40,11 +41,6 @@ import {
 } from '../lib/session_folders.mjs';
 import { SidebarStore } from '../lib/sidebar_store.mjs';
 import { handleToolCall } from '../mcp/folder_mcp.mjs';
-
-const tests = [];
-function test(name, fn) {
-  tests.push({ name, fn });
-}
 
 test('normalizeFolderPath normalizes file://, tilde, and trailing slashes', () => {
   assert.equal(
@@ -660,19 +656,3 @@ test('SidebarStore defaults to home directory and persists bookmarks, recents, a
     rmSync(tempDir, { recursive: true, force: true });
   }
 });
-
-let failed = 0;
-for (const t of tests) {
-  try {
-    await t.fn();
-    console.log(`PASS: ${t.name}`);
-  } catch (err) {
-    failed++;
-    console.error(`FAIL: ${t.name}`);
-    console.error(err);
-  }
-}
-if (failed > 0) {
-  process.exit(1);
-}
-console.log(`All ${tests.length} tests passed.`);
